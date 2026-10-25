@@ -3,9 +3,17 @@ const dialog = document.querySelector('#event-dialog');
 const form = document.querySelector('#event-form');
 const notice = document.querySelector('#notice');
 const search = document.querySelector('#search');
+const authDialog = document.querySelector('#auth-dialog');
+const authForm = document.querySelector('#auth-form');
+const authControl = document.querySelector('#auth-control');
 let events = [];
 let editingId = null;
 let searchTimer;
+let authMode = 'login';
+let session = null;
+try { session = JSON.parse(localStorage.getItem('univent-session') || 'null'); } catch { localStorage.removeItem('univent-session'); }
+
+const isAdmin = () => ['club_admin', 'super_admin'].includes(session?.user?.role);
 
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const dateParts = (value) => {
@@ -14,7 +22,9 @@ const dateParts = (value) => {
 };
 
 async function request(url, options = {}) {
-  const response = await fetch(url, { ...options, headers: { 'Content-Type': 'application/json', ...options.headers } });
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  if (session?.token) headers.Authorization = `Bearer ${session.token}`;
+  const response = await fetch(url, { ...options, headers });
   const raw = await response.text();
   let body;
   try {
@@ -29,7 +39,14 @@ async function request(url, options = {}) {
   if (!body) {
     throw new Error(`API returned an empty response (HTTP ${response.status}). Check that the Univent backend is running.`);
   }
-  if (!response.ok) throw new Error(body.error || 'Something went wrong.');
+  if (!response.ok) {
+    if (response.status === 401 && !url.startsWith('/api/auth/')) {
+      session = null;
+      localStorage.removeItem('univent-session');
+      updateAuthUI();
+    }
+    throw new Error(body.error || 'Something went wrong.');
+  }
   return body;
 }
 
@@ -42,6 +59,7 @@ function render() {
   const next = events[0];
   document.querySelector('#next-title').textContent = next ? next.title : 'Nothing scheduled';
   document.querySelector('#next-date').textContent = next ? dateParts(next.startDate).full : 'Create your first event to begin';
+  document.querySelector('#new-event').hidden = !isAdmin();
 
   if (!events.length) {
     list.innerHTML = `<div class="empty-state"><strong>No upcoming events yet</strong>Create an event to get your calendar started.</div>`;
@@ -54,9 +72,45 @@ function render() {
       <div class="date-tile"><span>${escapeHtml(date.month)}</span><strong>${escapeHtml(date.day)}</strong></div>
       <div class="event-info"><h3>${escapeHtml(event.title)}</h3><p>⌖ &nbsp;${escapeHtml(event.location)} &nbsp;·&nbsp; ${escapeHtml(date.full)}</p>${event.description ? `<div class="event-description">${escapeHtml(event.description)}</div>` : ''}</div>
       <div class="event-meta"><span class="status ${escapeHtml(event.status)}">${escapeHtml(event.status)}</span><span>${available} / ${event.capacity} seats free</span></div>
-      <div class="event-actions"><button class="icon-button edit" data-action="edit" aria-label="Edit ${escapeHtml(event.title)}" title="Edit">✎</button><button class="icon-button delete" data-action="delete" aria-label="Delete ${escapeHtml(event.title)}" title="Delete">×</button></div>
+      ${isAdmin() ? `<div class="event-actions"><button class="icon-button edit" data-action="edit" aria-label="Edit ${escapeHtml(event.title)}" title="Edit">✎</button><button class="icon-button delete" data-action="delete" aria-label="Delete ${escapeHtml(event.title)}" title="Delete">×</button></div>` : ''}
     </article>`;
   }).join('');
+}
+
+function updateAuthUI() {
+  const user = session?.user;
+  document.querySelector('#profile-avatar').textContent = user?.name?.[0]?.toUpperCase() || 'G';
+  document.querySelector('#profile-name').textContent = user?.name || 'Guest';
+  document.querySelector('#profile-role').textContent = user ? user.role.replace('_', ' ') : 'Event workspace';
+  authControl.innerHTML = user
+    ? `<div class="signed-in"><span class="role-pill">${escapeHtml(user.role.replace('_', ' '))}</span><strong>${escapeHtml(user.name)}</strong><button class="secondary logout-button" data-auth-action="logout">Sign out</button></div>`
+    : '<button class="secondary auth-open" data-auth-action="open">Sign in</button>';
+  document.querySelector('#new-event').hidden = !isAdmin();
+  render();
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const registering = mode === 'register';
+  document.querySelector('#auth-title').textContent = registering ? 'Create your account' : 'Welcome back';
+  document.querySelector('#auth-name-row').hidden = !registering;
+  authForm.elements.name.required = registering;
+  authForm.elements.password.autocomplete = registering ? 'new-password' : 'current-password';
+  document.querySelector('#auth-submit').textContent = registering ? 'Create account' : 'Sign in';
+  document.querySelector('#auth-mode-toggle').textContent = registering ? 'I have an account' : 'Create account';
+  document.querySelector('#auth-error').hidden = true;
+}
+
+async function refreshSession() {
+  if (!session?.token) return;
+  try {
+    const result = await request('/api/users/profile');
+    session.user = result.data;
+    localStorage.setItem('univent-session', JSON.stringify(session));
+  } catch {
+    session = null;
+    localStorage.removeItem('univent-session');
+  }
 }
 
 async function loadEvents() {
@@ -101,6 +155,38 @@ document.querySelector('#new-event').addEventListener('click', openCreate);
 document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
 document.querySelector('#cancel-dialog').addEventListener('click', () => dialog.close());
 search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadEvents, 250); });
+document.querySelector('#auth-close').addEventListener('click', () => authDialog.close());
+document.querySelector('#auth-mode-toggle').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'register' : 'login'));
+authControl.addEventListener('click', (event) => {
+  const action = event.target.closest('[data-auth-action]')?.dataset.authAction;
+  if (action === 'open') {
+    authForm.reset();
+    setAuthMode('login');
+    authDialog.showModal();
+  } else if (action === 'logout') {
+    session = null;
+    localStorage.removeItem('univent-session');
+    updateAuthUI();
+  }
+});
+
+authForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const error = document.querySelector('#auth-error');
+  const values = Object.fromEntries(new FormData(authForm));
+  try {
+    const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+    const result = await request(endpoint, { method: 'POST', body: JSON.stringify(values) });
+    session = result.data;
+    localStorage.setItem('univent-session', JSON.stringify(session));
+    authDialog.close();
+    updateAuthUI();
+    await loadEvents();
+  } catch (err) {
+    error.textContent = err.message;
+    error.hidden = false;
+  }
+});
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -134,4 +220,7 @@ list.addEventListener('click', async (event) => {
   }
 });
 
-loadEvents();
+refreshSession().finally(() => {
+  updateAuthUI();
+  loadEvents();
+});

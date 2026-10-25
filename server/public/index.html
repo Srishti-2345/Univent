@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./auth.css" />
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -17,13 +18,13 @@
       <a class="brand" href="#"><span class="brand-mark">g</span> gather<span class="brand-dot">.</span></a>
       <div class="side-label">WORKSPACE</div>
       <a class="nav-link active" href="#events"><span class="nav-icon">▦</span> Events <span class="nav-count" id="nav-count">0</span></a>
-      <div class="side-bottom"><div class="avatar">U</div><div><strong>UniVent team</strong><small>Event workspace</small></div><span class="more">···</span></div>
+      <div class="side-bottom"><div class="avatar" id="profile-avatar">G</div><div><strong id="profile-name">Guest</strong><small id="profile-role">Event workspace</small></div></div>
     </aside>
     <main class="main" id="events">
-      <header class="topbar"><div class="crumb">Workspace <span>/</span> Events</div><div class="top-actions"><span class="today" id="today"></span><div class="avatar small">U</div></div></header>
+      <header class="topbar"><div class="crumb">Workspace <span>/</span> Events</div><div class="top-actions"><span class="today" id="today"></span><div id="auth-control"><button class="secondary auth-open" id="auth-open">Sign in</button></div></div></header>
       <section class="content">
         <div class="eyebrow"><span class="live-dot"></span> EVENT MANAGEMENT</div>
-        <div class="heading-row"><div><h1>Make it happen.</h1><p class="subtitle">All your events, in one place.</p></div><button class="primary" id="new-event"><span>＋</span> Create event</button></div>
+        <div class="heading-row"><div><h1>Make it happen.</h1><p class="subtitle">All your events, in one place.</p></div><button class="primary" id="new-event" hidden><span>＋</span> Create event</button></div>
         <div class="stats">
           <article class="stat-card"><div class="stat-top"><span>UPCOMING EVENTS</span><span class="stat-icon mint">↗</span></div><strong id="upcoming-total">—</strong><small>Ready for what's next</small></article>
           <article class="stat-card"><div class="stat-top"><span>SEATS AVAILABLE</span><span class="stat-icon peach">◷</span></div><strong id="seats-total">—</strong><small>Across upcoming events</small></article>
@@ -48,6 +49,16 @@
       <div class="form-grid"><label>Capacity<input name="capacity" type="number" min="1" step="1" required placeholder="100" /></label><label>Status<select name="status"><option value="upcoming">Upcoming</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label></div>
       <p class="form-error" id="form-error" hidden></p>
       <div class="dialog-actions"><button type="button" class="secondary" id="cancel-dialog">Cancel</button><button class="primary" id="save-event">Save event</button></div>
+    </form>
+  </dialog>
+  <dialog id="auth-dialog">
+    <form id="auth-form">
+      <div class="dialog-head"><div><div class="section-kicker">YOUR UNIVENT ACCOUNT</div><h2 id="auth-title">Welcome back</h2></div><button type="button" class="close" id="auth-close" aria-label="Close">×</button></div>
+      <label id="auth-name-row" hidden>Name<input name="name" maxlength="100" autocomplete="name" /></label>
+      <label>Email<input name="email" type="email" required autocomplete="email" /></label>
+      <label>Password<input name="password" type="password" required minlength="6" autocomplete="current-password" /></label>
+      <p class="form-error" id="auth-error" hidden></p>
+      <div class="dialog-actions auth-actions"><button type="button" class="secondary" id="auth-mode-toggle">Create account</button><button class="primary" id="auth-submit">Sign in</button></div>
     </form>
   </dialog>
 </body>
