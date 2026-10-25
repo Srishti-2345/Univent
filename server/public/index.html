@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#101313" />
+  <title>Gather — Event management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span class="brand-mark">g</span> gather<span class="brand-dot">.</span></a>
+      <div class="side-label">WORKSPACE</div>
+      <a class="nav-link active" href="#events"><span class="nav-icon">▦</span> Events <span class="nav-count" id="nav-count">0</span></a>
+      <div class="side-bottom"><div class="avatar">U</div><div><strong>UniVent team</strong><small>Event workspace</small></div><span class="more">···</span></div>
+    </aside>
+    <main class="main" id="events">
+      <header class="topbar"><div class="crumb">Workspace <span>/</span> Events</div><div class="top-actions"><span class="today" id="today"></span><div class="avatar small">U</div></div></header>
+      <section class="content">
+        <div class="eyebrow"><span class="live-dot"></span> EVENT MANAGEMENT</div>
+        <div class="heading-row"><div><h1>Make it happen.</h1><p class="subtitle">All your events, in one place.</p></div><button class="primary" id="new-event"><span>＋</span> Create event</button></div>
+        <div class="stats">
+          <article class="stat-card"><div class="stat-top"><span>UPCOMING EVENTS</span><span class="stat-icon mint">↗</span></div><strong id="upcoming-total">—</strong><small>Ready for what's next</small></article>
+          <article class="stat-card"><div class="stat-top"><span>SEATS AVAILABLE</span><span class="stat-icon peach">◷</span></div><strong id="seats-total">—</strong><small>Across upcoming events</small></article>
+          <article class="stat-card accent-card"><div class="stat-top"><span>NEXT ON THE CALENDAR</span><span class="stat-icon dark">✳</span></div><strong class="next-title" id="next-title">—</strong><small id="next-date">Create your first event to begin</small></article>
+        </div>
+        <section class="events-section">
+          <div class="section-head"><div><div class="section-kicker">YOUR CALENDAR</div><h2>Upcoming events <span class="count-pill" id="event-count">0</span></h2></div><label class="search"><span>⌕</span><input type="search" id="search" placeholder="Search events" aria-label="Search events" /></label></div>
+          <div id="notice" class="notice" role="status" hidden></div>
+          <div id="event-list" class="event-list" aria-live="polite"></div>
+        </section>
+        <footer><span><i class="live-dot"></i> API connected</span><span>Built for bringing people together.</span></footer>
+      </section>
+    </main>
+  </div>
+  <dialog id="event-dialog">
+    <form id="event-form">
+      <div class="dialog-head"><div><div class="section-kicker">EVENT DETAILS</div><h2 id="dialog-title">Create an event</h2></div><button type="button" class="close" id="close-dialog" aria-label="Close">×</button></div>
+      <label>Event name<input name="title" required maxlength="120" placeholder="e.g. Design meetup" /></label>
+      <label>Description<textarea name="description" maxlength="2000" rows="3" placeholder="What should guests know?"></textarea></label>
+      <label>Location<input name="location" required maxlength="160" placeholder="Venue or online" /></label>
+      <div class="form-grid"><label>Starts<input name="startDate" type="datetime-local" required /></label><label>Ends<input name="endDate" type="datetime-local" required /></label></div>
+      <div class="form-grid"><label>Capacity<input name="capacity" type="number" min="1" step="1" required placeholder="100" /></label><label>Status<select name="status"><option value="upcoming">Upcoming</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label></div>
+      <p class="form-error" id="form-error" hidden></p>
+      <div class="dialog-actions"><button type="button" class="secondary" id="cancel-dialog">Cancel</button><button class="primary" id="save-event">Save event</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
