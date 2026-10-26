@@ -1,6 +1,7 @@
-import  jwt from "jsonwebtoken";
+import jwt from "jsonwebtoken";
+import User from "../models/User.js";
 
-const verifyToken = (req, res, next) => {
+const verifyToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -12,15 +13,34 @@ const verifyToken = (req, res, next) => {
 
   const token = authHeader.split(" ")[1];
 
+  let decoded;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = { id: decoded.id, role: decoded.role };
-    next();
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
   } catch (error) {
     return res.status(401).json({
       success: false,
       message: "Invalid or expired token",
     });
+  }
+
+  try {
+    const user = await User.findById(decoded.id);
+
+    if (!user || user.isActive === false) {
+      return res.status(401).json({
+        success: false,
+        message: "Account not found or disabled",
+      });
+    }
+
+    req.user = {
+      id: String(user._id),
+      role: user.role,
+      clubId: user.clubId ? String(user.clubId) : null,
+    };
+    next();
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Server error" });
   }
 };
 
@@ -35,4 +55,26 @@ const requireRole = (...roles) => {
     next();
   };
 };
-export { verifyToken, requireRole };
+const requireClubAccess = (getClubId) => {
+  return async (req, res, next) => {
+    try {
+      if (req.user.role === "super_admin") {
+        return next();
+      }
+
+      const clubId = await getClubId(req);
+
+      if (!clubId || !req.user.clubId || String(clubId) !== req.user.clubId) {
+        return res.status(403).json({
+          success: false,
+          message: "You do not have access to this club",
+        });
+      }
+
+      next();
+    } catch (error) {
+      return res.status(500).json({ success: false, message: "Server error" });
+    }
+  };
+};
+export { verifyToken, requireRole,requireClubAccess };

@@ -1,6 +1,6 @@
 import express from "express";
 import { verifyToken, requireRole } from "../middleware/auth.js";
-const {
+import {
   createEvent,
   listEvents,
   getEvent,

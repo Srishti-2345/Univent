@@ -6,6 +6,7 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import eventRoutes from "./routes/eventRoutes.js";
+import clubRoutes from "./routes/clubRoutes.js";
 
 dotenv.config();
 
@@ -17,6 +18,7 @@ app.use(cors());
 app.use("/api/auth", authRoutes);    
 app.use("/api/users", userRoutes);                
 app.use("/api/events", eventRoutes);
+app.use("/api/clubs", clubRoutes); 
 
 app.get("/", (req, res) => {
     res.send("Express server is running!");

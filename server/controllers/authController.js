@@ -75,6 +75,12 @@ const login = async (req, res) => {
         message: "Invalid email or password",
       });
     }
+    if (user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been disabled",
+      });
+    }
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
