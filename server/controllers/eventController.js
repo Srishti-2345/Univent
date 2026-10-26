@@ -1,5 +1,5 @@
-const mongoose = require("mongoose");
-const Event = require("../models/Event");
+import mongoose from "mongoose";
+import Event from "../models/Event.js";
 
 const writableFields = ["title", "description", "date", "location", "capacity", "status"];
 const validStatuses = ["upcoming", "ongoing", "completed", "cancelled"];
@@ -116,4 +116,4 @@ const deleteEvent = async (req, res) => {
   }
 };
 
-module.exports = { createEvent, listEvents, getEvent, updateEvent, deleteEvent };
+export { createEvent, listEvents, getEvent, updateEvent, deleteEvent };
