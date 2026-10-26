@@ -1,5 +1,6 @@
-const User = require("../models/User");
-const mongoose = require("mongoose");                         
+import User from "../models/User.js";
+import mongoose from "mongoose";
+
 const ALLOWED_ROLES = ["student", "club_admin", "super_admin"];
 
 const getProfile = async (req, res) => {
@@ -84,4 +85,5 @@ const updateUserRole = async (req, res) => {
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
-module.exports = { getProfile, updateUserRole };
+
+export { getProfile, updateUserRole };

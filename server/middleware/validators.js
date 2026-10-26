@@ -1,4 +1,4 @@
-const { body, validationResult } = require("express-validator");
+import { body, validationResult } from "express-validator";
 
 const handleValidationErrors = (req, res, next) => {
   const errors = validationResult(req);
@@ -41,4 +41,4 @@ const validateLogin = [
   handleValidationErrors,
 ];
 
-module.exports = { validateRegister, validateLogin };
+export { validateRegister, validateLogin };

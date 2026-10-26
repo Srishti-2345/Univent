@@ -1,7 +1,9 @@
-require("dotenv").config();
-const mongoose = require("mongoose");
-const bcrypt = require("bcrypt");
-const User = require("./models/User");
+import dotenv from "dotenv";
+import mongoose from "mongoose";
+import bcrypt from "bcrypt";
+import User from "./models/User.js";
+
+dotenv.config();
 
 const seedSuperAdmin = async () => {
   try {

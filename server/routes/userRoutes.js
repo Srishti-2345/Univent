@@ -1,10 +1,10 @@
-const express = require("express");
-const { verifyToken, requireRole } = require("../middleware/auth");
-const { getProfile, updateUserRole } = require("../controllers/userController");
+import express from "express";
+import { verifyToken, requireRole } from "../middleware/auth.js";
+import {getProfile,updateUserRole } from "../controllers/userController.js";
 
 const router = express.Router();
 
 router.get("/profile", verifyToken, getProfile);
 router.patch("/:id/role", verifyToken, requireRole("super_admin"), updateUserRole);
 
-module.exports = router;
+export default router;
