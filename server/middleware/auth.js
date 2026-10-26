@@ -1,4 +1,4 @@
-const jwt = require("jsonwebtoken");
+import  jwt from "jsonwebtoken";
 
 const verifyToken = (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -35,5 +35,4 @@ const requireRole = (...roles) => {
     next();
   };
 };
-
-module.exports = { verifyToken, requireRole };
+export { verifyToken, requireRole };
