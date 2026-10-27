@@ -5,6 +5,7 @@ import { getProfile, updateUserRole, setUserActive } from "../controllers/userCo
 const router = express.Router();
 
 router.get("/profile", verifyToken, getProfile);
+router.patch("/:id/role", verifyToken, requireRole("super_admin"), updateUserRole);
 router.patch("/:id/active", verifyToken, requireRole("super_admin"), setUserActive);
 
 export default router;

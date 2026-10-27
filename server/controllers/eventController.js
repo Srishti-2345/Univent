@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Event from "../models/Event.js";
+import Club from "../models/Club.js";
 
 const writableFields = ["title", "description", "date", "location", "capacity", "status"];
 const validStatuses = ["upcoming", "ongoing", "completed", "cancelled"];
@@ -42,8 +43,14 @@ const createEvent = async (req, res) => {
   if (errors.length) return res.status(400).json({ success: false, message: errors[0], errors });
 
   try {
+    const clubId = req.user.role === "super_admin" ? req.body.clubId : req.user.clubId;
+    if (!clubId || !mongoose.isValidObjectId(clubId)) {
+      return res.status(400).json({ success: false, message: "A valid club is required to create an event" });
+    }
+    const club = await Club.findOne({ _id: clubId, status: "active" });
+    if (!club) return res.status(400).json({ success: false, message: "Club not found or not active" });
     const eventData = Object.fromEntries(writableFields.filter((field) => req.body[field] !== undefined).map((field) => [field, req.body[field]]));
-    const event = await Event.create({ ...eventData, createdBy: req.user.id });
+    const event = await Event.create({ ...eventData, clubId: club._id, createdBy: req.user.id });
     return res.status(201).json({ success: true, data: event });
   } catch (error) {
     return res.status(500).json({ success: false, message: "Server error" });
@@ -52,7 +59,7 @@ const createEvent = async (req, res) => {
 
 const listEvents = async (req, res) => {
   try {
-    const filter = {};
+    const filter = { visibility: "published" };
     if (req.query.upcoming === "true") filter.date = { $gte: new Date() };
     if (req.query.status) {
       if (!validStatuses.includes(req.query.status)) {
@@ -67,6 +74,16 @@ const listEvents = async (req, res) => {
   }
 };
 
+const listManagedEvents = async (req, res) => {
+  try {
+    const filter = req.user.role === "super_admin" ? {} : { clubId: req.user.clubId };
+    const events = await Event.find(filter).sort({ date: 1 });
+    return res.status(200).json({ success: true, count: events.length, data: events });
+  } catch {
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
 const getEvent = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) {
     return res.status(400).json({ success: false, message: "Invalid event id" });
@@ -74,6 +91,9 @@ const getEvent = async (req, res) => {
   try {
     const event = await Event.findById(req.params.id);
     if (!event) return res.status(404).json({ success: false, message: "Event not found" });
+    if (event.visibility !== "published") {
+      return res.status(404).json({ success: false, message: "Event not found" });
+    }
     return res.status(200).json({ success: true, data: event });
   } catch (error) {
     return res.status(500).json({ success: false, message: "Server error" });
@@ -92,13 +112,49 @@ const updateEvent = async (req, res) => {
   if (errors.length) return res.status(400).json({ success: false, message: errors[0], errors });
 
   try {
-    const event = await Event.findByIdAndUpdate(req.params.id, updates, {
+    const event = await Event.findById(req.params.id);
+    if (!event) return res.status(404).json({ success: false, message: "Event not found" });
+    if (req.user.role !== "super_admin" && String(event.clubId) !== req.user.clubId) {
+      return res.status(403).json({ success: false, message: "You do not have access to this event" });
+    }
+    const scope = req.user.role === "super_admin" ? {} : { clubId: req.user.clubId };
+    const query = { _id: req.params.id, ...scope };
+    if (updates.capacity !== undefined) {
+      query.$expr = { $lte: ["$registrationCount", updates.capacity] };
+    }
+    const updatedEvent = await Event.findOneAndUpdate(query, { $set: updates }, {
       new: true,
       runValidators: true,
     });
-    if (!event) return res.status(404).json({ success: false, message: "Event not found" });
-    return res.status(200).json({ success: true, message: "Event updated", data: event });
+    if (!updatedEvent) {
+      if (updates.capacity !== undefined) {
+        return res.status(409).json({ success: false, message: "Capacity cannot be lower than current active registrations" });
+      }
+      return res.status(404).json({ success: false, message: "Event not found" });
+    }
+    return res.status(200).json({ success: true, message: "Event updated", data: updatedEvent });
   } catch (error) {
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+const publishEvent = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ success: false, message: "Invalid event id" });
+  }
+  try {
+    const event = await Event.findById(req.params.id);
+    if (!event) return res.status(404).json({ success: false, message: "Event not found" });
+    if (req.user.role !== "super_admin" && String(event.clubId) !== req.user.clubId) {
+      return res.status(403).json({ success: false, message: "You do not have access to this event" });
+    }
+    if (event.status === "cancelled" || event.status === "completed") {
+      return res.status(400).json({ success: false, message: "Cancelled or completed events cannot be published" });
+    }
+    event.visibility = "published";
+    await event.save();
+    return res.status(200).json({ success: true, message: "Event published", data: event });
+  } catch {
     return res.status(500).json({ success: false, message: "Server error" });
   }
 };
@@ -108,12 +164,20 @@ const deleteEvent = async (req, res) => {
     return res.status(400).json({ success: false, message: "Invalid event id" });
   }
   try {
-    const event = await Event.findByIdAndDelete(req.params.id);
+    const event = await Event.findById(req.params.id);
     if (!event) return res.status(404).json({ success: false, message: "Event not found" });
-    return res.status(200).json({ success: true, message: "Event deleted", data: event });
+    if (req.user.role !== "super_admin" && String(event.clubId) !== req.user.clubId) {
+      return res.status(403).json({ success: false, message: "You do not have access to this event" });
+    }
+    const scope = req.user.role === "super_admin" ? {} : { clubId: req.user.clubId };
+    const deletedEvent = await Event.findOneAndDelete({ _id: req.params.id, registrationCount: 0, ...scope });
+    if (!deletedEvent) {
+      return res.status(409).json({ success: false, message: "Events with registrations cannot be deleted; cancel the event instead" });
+    }
+    return res.status(200).json({ success: true, message: "Event deleted", data: deletedEvent });
   } catch (error) {
     return res.status(500).json({ success: false, message: "Server error" });
   }
 };
 
-export { createEvent, listEvents, getEvent, updateEvent, deleteEvent };
+export { createEvent, listEvents, listManagedEvents, getEvent, updateEvent, deleteEvent, publishEvent };

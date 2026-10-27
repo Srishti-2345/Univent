@@ -101,11 +101,21 @@ const updateClub = async (req, res) => {
       return res.status(404).json({ success: false, message: "Club not found" });
     }
 
-    if (name && name.trim()) {
+    if (name !== undefined) {
+      if (typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({ success: false, message: "Club name must be a non-empty string" });
+      }
+      const slug = createSlug(name);
+      if (!slug) return res.status(400).json({ success: false, message: "Club name is not valid" });
       club.name = name.trim();
-      club.slug = createSlug(name);
+      club.slug = slug;
     }
-    if (description !== undefined) club.description = description;
+    if (description !== undefined) {
+      if (typeof description !== "string") {
+        return res.status(400).json({ success: false, message: "Description must be a string" });
+      }
+      club.description = description.trim();
+    }
 
     await club.save();
     res.status(200).json({ success: true, message: "Club updated", data: club });
