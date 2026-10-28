@@ -6,12 +6,18 @@ const scannerId = "univent-check-in-camera";
 
 export default function QrCameraScanner({ onToken, disabled = false }) {
   const scanner = useRef(null);
+  const scanTimeout = useRef(null);
+  const decoded = useRef(false);
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
   const [error, setError] = useState("");
 
   const stop = async () => {
+    if (scanTimeout.current) {
+      window.clearTimeout(scanTimeout.current);
+      scanTimeout.current = null;
+    }
     const currentScanner = scanner.current;
     scanner.current = null;
     setActive(false);
@@ -27,6 +33,7 @@ export default function QrCameraScanner({ onToken, disabled = false }) {
   };
 
   useEffect(() => () => {
+    if (scanTimeout.current) window.clearTimeout(scanTimeout.current);
     const currentScanner = scanner.current;
     if (currentScanner?.isScanning) {
       currentScanner.stop().catch((stopError) => {
@@ -39,6 +46,7 @@ export default function QrCameraScanner({ onToken, disabled = false }) {
     setError("");
     setBusy(true);
     setShowScanner(true);
+    decoded.current = false;
     try {
       await new Promise((resolve) => requestAnimationFrame(resolve));
       const { Html5Qrcode } = await import("html5-qrcode");
@@ -46,14 +54,23 @@ export default function QrCameraScanner({ onToken, disabled = false }) {
       scanner.current = instance;
       await instance.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 230, height: 230 }, aspectRatio: 1 },
+        { fps: 12, qrbox: (viewfinderWidth, viewfinderHeight) => {
+          const size = Math.min(viewfinderWidth, viewfinderHeight, 280);
+          return { width: size, height: size };
+        }, aspectRatio: 1 },
         async (decodedText) => {
-          onToken(decodedText);
+          if (decoded.current) return;
+          decoded.current = true;
+          await Promise.resolve(onToken(decodedText));
           await stop();
         },
         () => {},
       );
       setActive(true);
+      scanTimeout.current = window.setTimeout(() => {
+        stop();
+        setError("No QR code was detected. Hold the pass flat, fill the scan box, improve the light, or enter the token manually.");
+      }, 30000);
     } catch (startError) {
       scanner.current?.clear();
       scanner.current = null;

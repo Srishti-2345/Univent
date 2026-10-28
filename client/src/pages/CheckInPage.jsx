@@ -51,7 +51,12 @@ export default function CheckInPage() {
       .finally(() => setListLoading(false));
   };
 
-  useEffect(() => { loadAttendees(); }, [selectedId]);
+  useEffect(() => {
+    if (!selectedId) return undefined;
+    loadAttendees();
+    const refreshTimer = window.setInterval(loadAttendees, 5000);
+    return () => window.clearInterval(refreshTimer);
+  }, [selectedId]);
 
   const submitToken = async (event) => {
     event.preventDefault();
