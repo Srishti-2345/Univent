@@ -34,6 +34,8 @@ const readStore = () => {
 };
 
 const saveStore = (store) => window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+export const getMockEventById = (eventId) => initialStore().events.find((event) => event._id === eventId) || null;
+export const getMockEventByTitle = (title) => initialStore().events.find((event) => event.title === title) || null;
 const ok = (data, extras = {}) => ({ success: true, data, ...extras });
 const fail = (status, message) => {
   const error = new Error(message);

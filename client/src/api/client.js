@@ -1,4 +1,4 @@
-import { mockRequest } from "./mockData.js";
+import { getMockEventById, getMockEventByTitle, mockRequest } from "./mockData.js";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
@@ -11,13 +11,50 @@ export class ApiError extends Error {
 }
 
 export async function request(path, { method = "GET", body, signal } = {}) {
-  const isAuthenticationRequest = path.startsWith("/auth/") || path === "/users/profile";
-  if (!isAuthenticationRequest) {
+  const verb = method.toUpperCase();
+  const route = path.split("?")[0];
+  const serverOnlyRead = route === "/events/managed"
+    || route === "/events/registrations/mine"
+    || /^\/events\/[^/]+\/attendees$/.test(route)
+    || /^\/events\/[^/]+\/attendance$/.test(route);
+  const objectId = route.match(/^\/events\/([a-f\d]{24})(?:\/.*)?$/i)?.[1];
+  const liveEventDetail = Boolean(objectId);
+  const mockUiRequest = verb === "GET"
+    && (route === "/clubs" || route === "/events" || /^\/clubs\/[^/]+$/.test(route)
+      || /^\/events\/[^/]+$/.test(route) && !liveEventDetail);
+
+  if (mockUiRequest && !serverOnlyRead) {
     try {
       return await mockRequest(path, { method, body });
     } catch (error) {
       throw new ApiError(error.message || "Demo request failed", error.status || 0);
     }
+  }
+
+  const mockEventAction = /^\/events\/([^/]+)\/registrations(?:\/me)?$/.exec(route);
+  if (mockEventAction && !/^[a-f\d]{24}$/i.test(mockEventAction[1])) {
+    const mockEvent = getMockEventById(mockEventAction[1]);
+    if (!mockEvent) throw new ApiError("Unknown mock event", 404);
+
+    const token = window.localStorage.getItem("univent-token");
+    let liveResponse;
+    try {
+      liveResponse = await fetch(`${API_BASE_URL}/events?upcoming=true`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        signal,
+      });
+    } catch (error) {
+      throw new ApiError("Could not reach the Univent server. Check that the backend is running on port 3000.", 0);
+    }
+    const liveEventsPayload = await liveResponse.json().catch(() => null);
+    if (!liveResponse.ok || !liveEventsPayload?.success) {
+      throw new ApiError(liveEventsPayload?.message || `Request failed with status ${liveResponse.status}`, liveResponse.status);
+    }
+    const liveEvent = (liveEventsPayload.data || []).find((event) => event.title === mockEvent.title);
+    if (!liveEvent) {
+      throw new ApiError(`No server event is seeded for “${mockEvent.title}”. Run the server seed script first.`, 404);
+    }
+    path = path.replace(mockEventAction[1], liveEvent._id);
   }
 
   const token = window.localStorage.getItem("univent-token");
@@ -26,9 +63,10 @@ export async function request(path, { method = "GET", body, signal } = {}) {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       signal,
+      cache: "no-store",
       headers: {
         ...(body ? { "Content-Type": "application/json" } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(token ? { Authorization: "Bearer " + token } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
@@ -43,6 +81,16 @@ export async function request(path, { method = "GET", body, signal } = {}) {
     if (response.status === 401) window.dispatchEvent(new Event("univent:session-expired"));
     throw apiError;
   }
+
+  if (route === "/events/registrations/mine" && Array.isArray(payload?.data)) {
+    payload.data = payload.data.map((registration) => {
+      const mockEvent = registration.event?.title ? getMockEventByTitle(registration.event.title) : null;
+      return mockEvent
+        ? { ...registration, eventId: mockEvent._id, event: mockEvent }
+        : registration;
+    });
+  }
+
   return payload;
 }
 
