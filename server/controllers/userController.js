@@ -6,7 +6,7 @@ const ALLOWED_ROLES = ["student", "club_admin", "super_admin"];
 
 const getProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id);
+    const user = await User.findById(req.user.id).populate("clubId", "name");
 
     if (!user) {
       return res.status(404).json({
@@ -22,7 +22,8 @@ const getProfile = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-        clubId: user.clubId,
+        clubId: user.clubId?._id ?? null,
+        clubName: user.clubId?.name ?? null,
         rollNumber: user.rollNumber,
       },
     });

@@ -38,7 +38,7 @@ export default function AdminDashboardPage() {
   const registrations = useMemo(() => events.reduce((sum, event) => sum + (event.registrationCount || 0), 0), [events]);
   const checkedIn = useMemo(() => events.reduce((sum, event) => sum + (event.checkedInCount || 0), 0), [events]);
   const published = events.filter((event) => event.visibility === "published").length;
-  const adminRole = user?.role === "super_admin" ? "Platform administrator" : "Club administrator";
+  const adminRole = user?.role === "super_admin" ? "Super administrator" : "Admin";
 
   return (
     <div className="mx-auto max-w-6xl">

@@ -20,7 +20,7 @@ export async function request(path, { method = "GET", body, signal } = {}) {
   const objectId = route.match(/^\/events\/([a-f\d]{24})(?:\/.*)?$/i)?.[1];
   const liveEventDetail = Boolean(objectId);
   const mockUiRequest = verb === "GET"
-    && (route === "/clubs" || route === "/events" || /^\/clubs\/[^/]+$/.test(route)
+    && (/^\/clubs\/[^/]+$/.test(route)
       || /^\/events\/[^/]+$/.test(route) && !liveEventDetail);
 
   if (mockUiRequest && !serverOnlyRead) {

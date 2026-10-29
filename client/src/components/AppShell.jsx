@@ -50,7 +50,7 @@ export default function AppShell() {
             <button onClick={() => navigate(user ? "/account" : "/auth")} className="avatar" aria-label={user ? "Open your profile" : "Sign in"}>{user ? user.name?.slice(0, 1).toUpperCase() : "U"}</button>
             <button onClick={() => navigate(user ? "/account" : "/auth")} className="min-w-0 flex-1 text-left">
               <p className="truncate text-sm font-semibold">{user?.name || "Your campus account"}</p>
-              <p className="truncate text-xs capitalize text-muted">{user?.role?.replace("_", " ") || "Guest"}</p>
+              <p className="truncate text-xs capitalize text-muted">{user?.role === "club_admin" ? "Admin" : user?.role?.replace("_", " ") || "Guest"}</p>
             </button>
             {user ? (
               <button onClick={logout} title="Sign out" className="rounded-xl p-2 text-muted hover:bg-stone-100 hover:text-ink"><LogOut size={17} /></button>

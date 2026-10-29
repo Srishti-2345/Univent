@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, CalendarDays, Check, CircleUserRound, KeyRound, LogOut, Mail, Shield, Sparkles, TicketCheck } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarDays, Check, CircleUserRound, LogOut, Mail, Shield, Sparkles, TicketCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { Button, SectionHeading } from "../components/ui.jsx";
@@ -10,7 +10,7 @@ const roleDetails = {
     icon: TicketCheck,
   },
   club_admin: {
-    label: "Club administrator",
+    label: "Admin",
     description: "Manage events and attendee check-in for your assigned club.",
     icon: BadgeCheck,
   },
@@ -51,7 +51,7 @@ export default function AccountPage() {
             <h3 className="font-display text-xl font-semibold">Your role</h3>
             <p className="mt-2 text-sm leading-6 text-muted">{details.description}</p>
             <div className="mt-5 flex items-start gap-3 rounded-2xl border border-line bg-paper p-4">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-ink"><KeyRound size={17} /></span>
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-ink"><Shield size={17} /></span>
               <div>
                 <p className="text-sm font-semibold">Role-based access</p>
                 <p className="mt-1 text-xs leading-5 text-muted">
@@ -64,7 +64,7 @@ export default function AccountPage() {
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-ink"><Sparkles size={17} /></span>
                 <div>
                   <p className="text-sm font-semibold">Assigned club</p>
-                  <p className="mt-1 break-all font-mono text-xs text-muted">{user.clubId}</p>
+                  <p className="mt-1 text-sm text-muted">{user.clubName || "Club name unavailable"}</p>
                 </div>
               </div>
             )}
@@ -75,9 +75,8 @@ export default function AccountPage() {
             <div className="mt-4 divide-y divide-line rounded-2xl border border-line px-4">
               <ProfileRow icon={<CircleUserRound size={17} />} label="Name" value={user?.name || "—"} />
               <ProfileRow icon={<Mail size={17} />} label="Email" value={user?.email || "—"} />
-              <ProfileRow icon={<Shield size={17} />} label="Server role" value={user?.role || "student"} />
+              <ProfileRow icon={<Shield size={17} />} label="Server role" value={details.label} />
               {user?.rollNumber && <ProfileRow icon={<Check size={17} />} label="Student ID" value={user.rollNumber} />}
-              <ProfileRow icon={<KeyRound size={17} />} label="User ID" value={user?.id || user?._id || "—"} />
             </div>
           </div>
         </div>
