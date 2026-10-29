@@ -145,6 +145,7 @@ const runSmokeTests = async () => {
     if (!contentType || !contentType.includes("application/pdf")) {
       throw new Error(`Expected PDF content-type, got: ${contentType}`);
     }
+    await res.arrayBuffer();
   });
 
   // 10. Sponsor & Budget Management (F9)
@@ -175,4 +176,3 @@ runSmokeTests().catch((err) => {
   console.error("Smoke test suite failed unexpectedly:", err);
   process.exit(1);
 });
-
