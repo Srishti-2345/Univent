@@ -8,6 +8,7 @@ import eventRoutes from "./routes/eventRoutes.js";
 import clubRoutes from "./routes/clubRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import volunteerRoutes from "./routes/volunteerRoutes.js";
+import financeRoutes from "./routes/financeRoutes.js";
 
 dotenv.config();
 
@@ -22,6 +23,7 @@ app.use("/api/events", eventRoutes);
 app.use("/api/clubs", clubRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/volunteers", volunteerRoutes);
+app.use("/api/finances", financeRoutes);
 
 app.get("/", (req, res) => {
   res.send("Express server is running!");
