@@ -16,9 +16,8 @@ const seedDatabase = async () => {
     await mongoose.connect(process.env.MONGO_URI);
     console.log("Connected to MongoDB.\n");
 
-    // ═══════════════════════════════════════════════════════════════
-    // 1. SEED SUPER ADMIN (existing — unchanged)
-    // ═══════════════════════════════════════════════════════════════
+
+    // 1. SEED SUPER ADMIN
 
     const superAdminEmail = (process.env.SUPER_ADMIN_EMAIL || "superadmin@univent.local")
       .toLowerCase()
@@ -40,9 +39,7 @@ const seedDatabase = async () => {
     }
 
 
-    // ═══════════════════════════════════════════════════════════════
-    // 2. SEED DEFAULT ACTIVE CLUB (existing — unchanged)
-    // ═══════════════════════════════════════════════════════════════
+    // 2. SEED DEFAULT ACTIVE CLUB
 
     const clubName = process.env.DEMO_CLUB_NAME || "OSC";
     const adminEmail = (process.env.DEMO_CLUB_ADMIN_EMAIL || "admin.osc@univent.local").toLowerCase().trim();
@@ -66,9 +63,8 @@ const seedDatabase = async () => {
     }
 
 
-    // ═══════════════════════════════════════════════════════════════
-    // 3. SEED CLUB ADMIN (existing — unchanged)
-    // ═══════════════════════════════════════════════════════════════
+
+    // 3. SEED CLUB ADMIN
 
     const clubAdminEmail = activeClub.adminEmail;
 
@@ -102,9 +98,8 @@ const seedDatabase = async () => {
     }
 
 
-    // ═══════════════════════════════════════════════════════════════
-    // 4. SEED DEMO STUDENT (existing — unchanged)
-    // ═══════════════════════════════════════════════════════════════
+
+    // 4. SEED DEMO STUDENT
 
     const studentEmail = (process.env.DEMO_STUDENT_EMAIL || "demostudent@univent.local")
       .toLowerCase()
@@ -128,12 +123,8 @@ const seedDatabase = async () => {
     }
 
 
-    // ═══════════════════════════════════════════════════════════════
-    // 5. SEED DEMO EVENT (NEW — published, upcoming, linked to club)
-    // ═══════════════════════════════════════════════════════════════
-    // Why? Without an event, you can't demo registrations, check-in,
-    // certificates, volunteers, or finances. This creates one
-    // ready-to-use published event.
+
+    // 5. SEED DEMO EVENT 
 
     const demoEventTitle = "Annual Hackathon 2026";
 
@@ -152,7 +143,7 @@ const seedDatabase = async () => {
         createdBy: clubAdmin._id,
       });
 
-      // Also link it to the club's eventIds array
+
       await Club.findByIdAndUpdate(activeClub._id, {
         $addToSet: { eventIds: demoEvent._id },
       });
@@ -163,13 +154,9 @@ const seedDatabase = async () => {
     }
 
 
-    // ═══════════════════════════════════════════════════════════════
-    // 6. SEED REGISTRATION + CHECK-IN (NEW)
-    // ═══════════════════════════════════════════════════════════════
-    // Why? The certificate controller (F8) requires:
-    //   - An active registration for the student
-    //   - checkedInAt to be set (eligibility check)
-    // Without this, certificate generation returns 403/404.
+
+    // 6. SEED REGISTRATION + CHECK-IN 
+
 
     let demoRegistration = await Registration.findOne({
       eventId: demoEvent._id,
@@ -196,11 +183,7 @@ const seedDatabase = async () => {
     }
 
 
-    // ═══════════════════════════════════════════════════════════════
     // 7. SEED VOLUNTEER ASSIGNMENT (NEW — F7)
-    // ═══════════════════════════════════════════════════════════════
-    // Why? Proves F7 works with real data. Assigns the demo student
-    // as a volunteer for the event with a specific duty.
 
     let demoVolunteer = await Volunteer.findOne({
       eventId: demoEvent._id,
@@ -222,11 +205,9 @@ const seedDatabase = async () => {
     }
 
 
-    // ═══════════════════════════════════════════════════════════════
+
     // 8. SEED FINANCE ENTRIES (NEW — F9)
-    // ═══════════════════════════════════════════════════════════════
-    // Why? Proves F9 works with real data. Creates one sponsor and
-    // one expense so the budget summary shows a positive net balance.
+
 
     const sponsorTitle = "TechCorp Title Sponsorship";
     let demoSponsor = await FinanceEntry.findOne({ eventId: demoEvent._id, title: sponsorTitle });
@@ -266,8 +247,8 @@ const seedDatabase = async () => {
 
 
     // ═══════════════════════════════════════════════════════════════
-    console.log("\n✅ Seeding completed successfully.");
-    console.log("\n📋 Quick reference:");
+    console.log("\nSeeding completed successfully.");
+    console.log("\nQuick reference:");
     console.log(`   Super Admin  : ${superAdminEmail} / ${superAdminPass}`);
     console.log(`   Club Admin   : ${clubAdminEmail} / ${process.env.CLUB_ADMIN_PASS || "OSCadmin123"}`);
     console.log(`   Demo Student : ${studentEmail} / ${process.env.DEMO_STUDENT_PASSWORD || "Student123"}`);
