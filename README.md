@@ -91,3 +91,4 @@ The `npm run seed` command automatically populates the following test credential
 - `npm run dev` — Starts Express server with hot-reload (`node --watch`)
 - `npm run seed` — Populates fresh demo database with users, events, and test data
 - `npm run test:smoke` — Runs the end-to-end API health and feature test suite
+
