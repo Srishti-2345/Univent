@@ -13,8 +13,10 @@ export class ApiError extends Error {
 export async function request(path, { method = "GET", body, signal } = {}) {
   const verb = method.toUpperCase();
   const route = path.split("?")[0];
-  const serverOnlyRead = route === "/events/managed"
-    || route === "/events/registrations/mine"
+  const serverOnlyRead = route === "/clubs"
+  || route === "/events"
+  || route === "/events/managed"
+  || route === "/events/registrations/mine"
     || /^\/events\/[^/]+\/attendees$/.test(route)
     || /^\/events\/[^/]+\/attendance$/.test(route);
   const objectId = route.match(/^\/events\/([a-f\d]{24})(?:\/.*)?$/i)?.[1];
@@ -56,24 +58,34 @@ export async function request(path, { method = "GET", body, signal } = {}) {
     }
     path = path.replace(mockEventAction[1], liveEvent._id);
   }
+const token = window.localStorage.getItem("univent-token");
+let response;
 
-  const token = window.localStorage.getItem("univent-token");
-  let response;
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method,
-      signal,
-      cache: "no-store",
-      headers: {
-        ...(body ? { "Content-Type": "application/json" } : {}),
-        ...(token ? { Authorization: "Bearer " + token } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-  } catch (error) {
-    if (error.name === "AbortError") throw error;
-    throw new ApiError("Could not reach the Univent server. Check that the backend is running on port 3000.", 0);
-  }
+try {
+  const isFormData = body instanceof FormData;
+
+  response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    signal,
+    cache: "no-store",
+    headers: {
+      ...(body && !isFormData
+        ? { "Content-Type": "application/json" }
+        : {}),
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+    },
+    ...(body
+      ? { body: isFormData ? body : JSON.stringify(body) }
+      : {}),
+  });
+} catch (error) {
+  if (error.name === "AbortError") throw error;
+
+  throw new ApiError(
+    "Could not reach the Univent server. Check that the backend is running on port 3000.",
+    0
+  );
+}
 
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.success === false) {
@@ -113,6 +125,11 @@ export const eventsApi = {
   register: (eventId) => request(`/events/${eventId}/registrations`, { method: "POST", body: {} }),
   cancel: (eventId) => request(`/events/${eventId}/registrations/me`, { method: "DELETE" }),
   create: (event) => request("/events", { method: "POST", body: event }),
+  uploadCover: (eventId, formData) =>
+  request(`/events/${eventId}/cover`, {
+    method: "POST",
+    body: formData,
+  }),
   publish: (eventId) => request(`/events/${eventId}/publish`, { method: "PATCH", body: {} }),
   delete: (eventId) => request(`/events/${eventId}`, { method: "DELETE" }),
   attendees: (eventId) => request(`/events/${eventId}/attendees`),

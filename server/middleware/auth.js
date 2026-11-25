@@ -38,10 +38,25 @@ const verifyToken = async (req, res, next) => {
       role: user.role,
       clubId: user.clubId ? String(user.clubId) : null,
     };
+
     next();
   } catch (error) {
-    return res.status(500).json({ success: false, message: "Server error" });
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
   }
+};
+
+// Allows public requests but verifies a token if one is provided.
+const optionalAuth = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader) {
+    return next();
+  }
+
+  return verifyToken(req, res, next);
 };
 
 const requireRole = (...roles) => {
@@ -52,9 +67,11 @@ const requireRole = (...roles) => {
         message: "You do not have permission to do this",
       });
     }
+
     next();
   };
 };
+
 const requireClubAccess = (getClubId) => {
   return async (req, res, next) => {
     try {
@@ -64,7 +81,11 @@ const requireClubAccess = (getClubId) => {
 
       const clubId = await getClubId(req);
 
-      if (!clubId || !req.user.clubId || String(clubId) !== req.user.clubId) {
+      if (
+        !clubId ||
+        !req.user.clubId ||
+        String(clubId) !== req.user.clubId
+      ) {
         return res.status(403).json({
           success: false,
           message: "You do not have access to this club",
@@ -73,8 +94,17 @@ const requireClubAccess = (getClubId) => {
 
       next();
     } catch (error) {
-      return res.status(500).json({ success: false, message: "Server error" });
+      return res.status(500).json({
+        success: false,
+        message: "Server error",
+      });
     }
   };
 };
-export { verifyToken, requireRole,requireClubAccess };
+
+export {
+  verifyToken,
+  optionalAuth,
+  requireRole,
+  requireClubAccess,
+};
