@@ -19,6 +19,7 @@ import {
 } from "../controllers/registrationController.js";
 
 import { generateCertificate } from "../controllers/certificateController.js";
+import { getEventNotifications, retryEventNotification } from "../controllers/notificationController.js";
 
 const router = express.Router();
 const eventManagers = [verifyToken, requireRole("club_admin", "super_admin")];
@@ -31,6 +32,8 @@ router.post("/:eventId/registrations", verifyToken, requireRole("student"), regi
 router.delete("/:eventId/registrations/me", verifyToken, requireRole("student"), cancelRegistration);
 router.get("/:eventId/attendees", ...eventManagers, getEventAttendees);
 router.get("/:eventId/attendance", ...eventManagers, getAttendance);
+router.get("/:eventId/notifications", ...eventManagers, getEventNotifications);
+router.post("/:eventId/notifications/:notificationId/retry", ...eventManagers, retryEventNotification);
 router.patch("/:id/publish", ...eventManagers, publishEvent);
 router.route("/:id").get(getEvent).put(...eventManagers, updateEvent).delete(...eventManagers, deleteEvent);
 router.get("/:eventId/certificate", verifyToken, requireRole("student"), generateCertificate);

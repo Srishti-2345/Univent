@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import Registration from "../models/Registration.js";
+import { enqueueRegistrationConfirmation, cancelRegistrationReminders } from "../services/notificationService.js";
 
 const makeToken = () => randomBytes(32).toString("base64url");
 const eventIdIsValid = (id) => mongoose.isValidObjectId(id);
@@ -51,6 +52,7 @@ const registerForEvent = async (req, res) => {
       throw error;
     }
 
+    await enqueueRegistrationConfirmation(registration);
     return res.status(201).json({
       success: true,
       message: "Registered successfully",
@@ -75,6 +77,7 @@ const cancelRegistration = async (req, res) => {
       if (existing?.checkedInAt) return res.status(409).json({ success: false, message: "A checked-in registration cannot be cancelled" });
       return res.status(404).json({ success: false, message: "Active registration not found" });
     }
+    await cancelRegistrationReminders(registration._id);
     await Event.updateOne({ _id: eventId, registrationCount: { $gt: 0 } }, { $inc: { registrationCount: -1 } });
     return res.status(200).json({ success: true, message: "Registration cancelled", data: registration });
   } catch {

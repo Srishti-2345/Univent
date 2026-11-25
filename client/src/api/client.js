@@ -16,7 +16,8 @@ export async function request(path, { method = "GET", body, signal } = {}) {
   const serverOnlyRead = route === "/events/managed"
     || route === "/events/registrations/mine"
     || /^\/events\/[^/]+\/attendees$/.test(route)
-    || /^\/events\/[^/]+\/attendance$/.test(route);
+    || /^\/events\/[^/]+\/attendance$/.test(route)
+    || /^\/events\/[^/]+\/notifications$/.test(route);
   const objectId = route.match(/^\/events\/([a-f\d]{24})(?:\/.*)?$/i)?.[1];
   const liveEventDetail = Boolean(objectId);
   const mockUiRequest = verb === "GET"
@@ -117,5 +118,7 @@ export const eventsApi = {
   delete: (eventId) => request(`/events/${eventId}`, { method: "DELETE" }),
   attendees: (eventId) => request(`/events/${eventId}/attendees`),
   attendance: (eventId) => request(`/events/${eventId}/attendance`),
+  notifications: (eventId) => request(`/events/${eventId}/notifications?limit=100`),
+  retryNotification: (eventId, notificationId) => request(`/events/${eventId}/notifications/${notificationId}/retry`, { method: "POST", body: {} }),
   checkIn: (checkInToken) => request("/events/registrations/check-in", { method: "POST", body: { checkInToken } }),
 };

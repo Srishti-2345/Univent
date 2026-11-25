@@ -9,6 +9,7 @@ import clubRoutes from "./routes/clubRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import volunteerRoutes from "./routes/volunteerRoutes.js";
 import financeRoutes from "./routes/financeRoutes.js";
+import { startNotificationWorker } from "./services/notificationService.js";
 
 dotenv.config();
 
@@ -29,8 +30,9 @@ app.get("/", (req, res) => {
   res.send("Express server is running!");
 });
 
-connectDB();
-
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+connectDB().then(() => {
+  startNotificationWorker();
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
 });

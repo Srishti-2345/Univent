@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import Club from "../models/Club.js";
+import { enqueueEventUpdateNotifications } from "../services/notificationService.js";
 
 const writableFields = ["title", "description", "date", "location", "capacity", "status"];
 const validStatuses = ["upcoming", "ongoing", "completed", "cancelled"];
@@ -131,6 +132,17 @@ const updateEvent = async (req, res) => {
         return res.status(409).json({ success: false, message: "Capacity cannot be lower than current active registrations" });
       }
       return res.status(404).json({ success: false, message: "Event not found" });
+    }
+    const notificationFields = ["title", "description", "date", "location", "status"];
+    const hasRelevantChange = notificationFields.some((field) => updates[field] !== undefined && String(event[field]) !== String(updatedEvent[field]));
+    if (hasRelevantChange && updatedEvent.visibility === "published") {
+      try {
+        await enqueueEventUpdateNotifications(updatedEvent, {
+          rescheduleReminders: updates.date !== undefined || updates.status !== undefined,
+        });
+      } catch (error) {
+        console.error("Unable to queue event update notifications", error.message);
+      }
     }
     return res.status(200).json({ success: true, message: "Event updated", data: updatedEvent });
   } catch (error) {

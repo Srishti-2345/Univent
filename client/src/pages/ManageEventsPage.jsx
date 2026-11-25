@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, CalendarPlus, Check, ChevronDown, CircleAlert, MapPin, Trash2, Users } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CalendarPlus, Check, ChevronDown, CircleAlert, MapPin, RotateCcw, Trash2, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { clubsApi, eventsApi } from "../api/client.js";
@@ -25,6 +25,9 @@ export default function ManageEventsPage() {
   const [selectedId, setSelectedId] = useState("");
   const [attendance, setAttendance] = useState(null);
   const [attendees, setAttendees] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationCounts, setNotificationCounts] = useState({});
+  const [retryingNotificationId, setRetryingNotificationId] = useState("");
   const [detailsError, setDetailsError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [detailsLoading, setDetailsLoading] = useState(false);
@@ -61,15 +64,19 @@ export default function ManageEventsPage() {
     if (!selectedId) {
       setAttendance(null);
       setAttendees([]);
+      setNotifications([]);
+      setNotificationCounts({});
       setDetailsLoading(false);
       return Promise.resolve();
     }
     setDetailsLoading(true);
     setDetailsError(null);
-    return Promise.all([eventsApi.attendance(selectedId), eventsApi.attendees(selectedId)])
-      .then(([attendanceResponse, attendeesResponse]) => {
+    return Promise.all([eventsApi.attendance(selectedId), eventsApi.attendees(selectedId), eventsApi.notifications(selectedId)])
+      .then(([attendanceResponse, attendeesResponse, notificationResponse]) => {
         setAttendance(attendanceResponse.data);
         setAttendees(attendeesResponse.data || []);
+        setNotifications(notificationResponse.data?.notifications || []);
+        setNotificationCounts(notificationResponse.data?.counts || {});
       })
       .catch((requestError) => setDetailsError(requestError))
       .finally(() => setDetailsLoading(false));
@@ -137,6 +144,21 @@ export default function ManageEventsPage() {
     }
   };
 
+  const retryNotification = async (notificationId) => {
+    if (!selectedId) return;
+    setRetryingNotificationId(notificationId);
+    setMessage("");
+    try {
+      const response = await eventsApi.retryNotification(selectedId, notificationId);
+      setMessage(response.message || "Notification queued for retry.");
+      await loadDetails();
+    } catch (requestError) {
+      setMessage(requestError.message);
+    } finally {
+      setRetryingNotificationId("");
+    }
+  };
+
   if (!user) return <EmptyState title="Your club’s next big thing starts here." description="Sign in with a club administrator account to create an event and welcome people in." action={<Link to="/auth" className="font-semibold underline">Sign in</Link>} />;
   if (!["club_admin", "super_admin"].includes(user.role)) return <EmptyState title="This space is for event teams." description="Student accounts can discover events and manage their own registrations." action={<Link to="/explore" className="font-semibold underline">Explore campus events</Link>} />;
 
@@ -149,7 +171,7 @@ export default function ManageEventsPage() {
         action={<Button onClick={() => setFormOpen(true)}><CalendarPlus size={17} />Create event</Button>}
       />
 
-      {message && <Notice variant={/published|created|deleted/i.test(message) ? "success" : "error"} className="mb-5">{message}</Notice>}
+      {message && <Notice variant={/published|created|deleted|queued|retry/i.test(message) ? "success" : "error"} className="mb-5">{message}</Notice>}
 
       {loading ? <LoadingState label="Loading your events..." /> : error ? <ErrorState error={error} onRetry={load} /> : (
         <>
@@ -238,6 +260,46 @@ export default function ManageEventsPage() {
                           ))}
                         </div>
                       ) : <p className="mt-3 rounded-2xl bg-paper px-4 py-5 text-sm text-muted">Your first registration will appear here.</p>}
+                      <div className="mt-8 border-t border-line pt-6">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <h3 className="font-display text-lg font-semibold">Email delivery</h3>
+                            <p className="mt-1 text-xs text-muted">Recent confirmations, event updates, and reminders for this event.</p>
+                          </div>
+                          <div className="flex gap-2 text-xs font-semibold text-muted">
+                            <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">{notificationCounts.sent || 0} sent</span>
+                            <span className={`rounded-full px-3 py-1.5 ${(notificationCounts.failed || 0) ? "bg-rose-50 text-rose-700" : "bg-paper"}`}>{notificationCounts.failed || 0} failed</span>
+                          </div>
+                        </div>
+                        {notifications.length ? (
+                          <div className="mt-3 divide-y divide-line">
+                            {notifications.map((notification) => (
+                              <div key={notification._id} className="flex flex-wrap items-center gap-3 py-3">
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-sm font-semibold text-ink">
+                                    {notification.type === "registration_confirmation" ? "Registration confirmation" : notification.type === "event_reminder" ? "24-hour reminder" : "Event update"}
+                                  </p>
+                                  <p className="mt-1 text-xs text-muted">
+                                    {notification.status} · {notification.attempts} attempt{notification.attempts === 1 ? "" : "s"}
+                                    {notification.lastError ? ` · ${notification.lastError}` : ""}
+                                  </p>
+                                </div>
+                                {notification.status === "failed" && (
+                                  <button
+                                    onClick={() => retryNotification(notification._id)}
+                                    disabled={retryingNotificationId === notification._id}
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-2 text-xs font-bold text-ink hover:bg-paper disabled:opacity-50"
+                                  >
+                                    <RotateCcw size={13} />{retryingNotificationId === notification._id ? "Retrying" : "Retry"}
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="mt-3 rounded-2xl bg-paper px-4 py-5 text-sm text-muted">No notification jobs for this event yet.</p>
+                        )}
+                      </div>
                     </>
                   )}
                 </section>
