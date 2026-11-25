@@ -1,94 +1,147 @@
 # UniVent 🎓
 
-A complete campus event and club management platform built for universities. UniVent streamlines the entire lifecycle of student activities — from club administration and event discovery to capacity-controlled registrations, QR-based check-ins, attendance tracking, verifiable PDF certificates, volunteer assignments, and event budgeting.
-
----
+A campus event and club management platform built for universities. UniVent simplifies student activities — from club administration and event discovery to event registrations, QR-based check-ins, attendance tracking, certificates, volunteer assignments, and event budgeting.
 
 ## 🛠 Tech Stack
 
-- **Backend:** Node.js (ES Modules), Express 5, Mongoose / MongoDB, JWT, PDFKit
-- **Frontend:** React, TypeScript, Tailwind CSS, Vite
-- **Infrastructure:** Docker Compose (local MongoDB 7)
+- **Backend:** Node.js (ES Modules), Express 5, Mongoose, MongoDB, JWT, PDFKit
+- **Frontend:** React, Vite
+- **Infrastructure:** Docker, Docker Compose, MongoDB 7, Silo Object Storage
+- **Storage:** Persistent Docker volumes for database data and uploaded assets
 
----
-
-## 🚀 Quickstart & Local Setup
+## 🚀 Setup & Installation
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) (v18+ LTS recommended)
-- [Docker Desktop](https://www.docker.com/) (running for local MongoDB)
+
+- [Node.js](https://nodejs.org/) (v18 or later)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (installed and running)
 - Git
 
----
+### Step 1: Configure Environment Variables
 
-### Step 1: Start Database with Docker
-From the project root:
+Create `server/.env` using the provided `server/.env.example` file, if available.
+
+Configure the required environment variables according to the example and the backend configuration.
+
+### Step 2: Start Backend Services
+
+From the project root, run:
+
 ```bash
-docker compose up -d mongodb
+docker compose up -d --build
 ```
-Verify the container is running:
+
+This starts all three backend services:
+
+| Service | Purpose | Port |
+|---|---|---|
+| MongoDB 7 | Database | 27017 |
+| Silo | Object storage | 9000 |
+| Backend | REST API | 3000 |
+
+Check their status:
+
 ```bash
 docker compose ps
 ```
 
----
+Wait until all three services report `healthy`.
 
-### Step 2: Configure & Start Backend
+### Step 3: Seed Demo Data
+
+Run this command from the project root when setting up demo data:
+
 ```bash
-cd server
-
-# 1. Create environment file (copy example if .env does not exist)
-cp .env.example .env
-
-# 2. Install dependencies
-npm install
-
-# 3. Seed demo accounts, events, and sample records
-npm run seed
-
-# 4. Start backend server (runs on http://localhost:3000)
-npm run dev
+docker compose exec backend npm run seed
 ```
 
----
+### Step 4: Start the Frontend
 
-### Step 3: Start Frontend Client
-In a new terminal window:
+Open a new terminal:
+
 ```bash
 cd client
-
-# Install dependencies and start Vite dev server
 npm install
 npm run dev
 ```
-Open **http://localhost:5173** in your browser.
 
----
+Open the application at:
 
-### Step 4: Run Automated Smoke Tests (Verification)
-To verify that all API endpoints (F1–F9) are functioning properly:
+[http://localhost:5173](http://localhost:5173)
+
+### Step 5: Run Smoke Tests
+
+Keep the Docker services running. Open another terminal:
+
 ```bash
 cd server
+npm install
 npm run test:smoke
 ```
 
----
+This runs the automated API smoke-test suite for the supported features (F1–F9).
 
-## 🔑 Demo Seed Accounts
+## 🔑 Demo Accounts
 
-The `npm run seed` command automatically populates the following test credentials:
+The seed script provides the following demo accounts:
 
-| Role | Email | Password | Permissions |
-| :--- | :--- | :--- | :--- |
-| **Super Admin** | `admin@unievent.local` | `AdminPassword123!` | Full platform administration |
-| **Club Admin** | `clubadmin@unievent.local` | `OSCadmin123` | Event creation, check-ins, volunteers, budget |
-| **Student** | `student@unievent.local` | `Student123` | Event registration, QR badge, certificates |
+| Role | Email | Password |
+|---|---|---|
+| **Super Admin** | `admin@unievent.local` | `AdminPassword123!` |
+| **Club Admin** | `clubadmin@unievent.local` | `OSCadmin123` |
+| **Student** | `student@unievent.local` | `Student123` |
 
----
+These credentials are for local development and demonstration only.
 
-## 📋 Available Backend Scripts (`server/`)
+## 🗄 Infrastructure & Asset Storage
 
-- `npm run dev` — Starts Express server with hot-reload (`node --watch`)
-- `npm run seed` — Populates fresh demo database with users, events, and test data
-- `npm run test:smoke` — Runs the end-to-end API health and feature test suite
+UniVent uses Docker Compose to manage MongoDB, Silo Object Storage, and the backend.
+
+- **MongoDB:** Stores application data.
+- **Silo:** Stores uploaded event posters and other supported assets.
+- **Backend:** Handles API requests and communication with MongoDB and Silo.
+
+### Persistent Volumes
+
+| Volume | Purpose |
+|---|---|
+| `unievent-mongo-data` | MongoDB data |
+| `univent-minio-data` | Uploaded assets |
+
+These named volumes preserve data across normal container restarts and container recreation.
+
+### Service Health Checks
+
+Docker Compose includes health checks for MongoDB, Silo, and the backend. The backend starts after MongoDB and Silo become healthy. Services also use the `unless-stopped` restart policy.
+
+### Storage Console
+
+The Silo management console is available at:
+
+[http://localhost:9001](http://localhost:9001)
+
+## 🔧 Useful Docker Commands
+
+Run these commands from the project root.
+
+| Command | Purpose |
+|---|---|
+| `docker compose up -d --build` | Build and start all services |
+| `docker compose ps` | Check service status |
+| `docker compose logs -f` | View service logs |
+| `docker compose logs -f backend` | View backend logs |
+| `docker compose restart` | Restart services |
+| `docker compose down` | Stop containers without deleting named volumes |
+| `docker volume ls` | List Docker volumes |
+
+**Important:** Avoid `docker compose down -v` unless you intentionally want to delete the named volumes and their stored data.
+
+## 📋 Backend Scripts
+
+| Script | Description |
+|---|---|
+| `npm run dev` | Starts the backend in development mode |
+| `npm start` | Starts the backend server |
+| `npm run seed` | Seeds demo data |
+| `npm run test:smoke` | Runs API smoke tests |
 
