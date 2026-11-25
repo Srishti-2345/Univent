@@ -1,5 +1,11 @@
+
 import express from "express";
-import { verifyToken, requireRole } from "../middleware/auth.js";
+import {
+  verifyToken,
+  optionalAuth,
+  requireRole,
+} from "../middleware/auth.js";
+
 import {
   createEvent,
   listEvents,
@@ -9,6 +15,7 @@ import {
   deleteEvent,
   publishEvent,
 } from "../controllers/eventController.js";
+
 import {
   registerForEvent,
   cancelRegistration,
@@ -18,23 +25,85 @@ import {
   getAttendance,
 } from "../controllers/registrationController.js";
 
+import {
+  uploadEventCover,
+  getEventCover,
+} from "../controllers/eventAssetController.js";
+
+import {
+  uploadEventPoster,
+  validateImageContent,
+} from "../middleware/upload.js";
+
 import { generateCertificate } from "../controllers/certificateController.js";
 import { getEventNotifications, retryEventNotification } from "../controllers/notificationController.js";
 
 const router = express.Router();
-const eventManagers = [verifyToken, requireRole("club_admin", "super_admin")];
 
-router.route("/").get(listEvents).post(...eventManagers, createEvent);
+const eventManagers = [
+  verifyToken,
+  requireRole("club_admin", "super_admin"),
+];
+
+// Upload or replace an event poster.
+router.post(
+  "/:eventId/cover",
+  ...eventManagers,
+  uploadEventPoster,
+  validateImageContent,
+  uploadEventCover
+);
+
+// Published posters are public.
+// Draft posters require an authorized admin.
+router.get("/:eventId/cover", optionalAuth, getEventCover);
+
+router.route("/")
+  .get(listEvents)
+  .post(...eventManagers, createEvent);
+
 router.get("/managed", ...eventManagers, listManagedEvents);
+
 router.post("/registrations/check-in", ...eventManagers, checkIn);
-router.get("/registrations/mine", verifyToken, requireRole("student"), listMyRegistrations);
-router.post("/:eventId/registrations", verifyToken, requireRole("student"), registerForEvent);
-router.delete("/:eventId/registrations/me", verifyToken, requireRole("student"), cancelRegistration);
+
+router.get(
+  "/registrations/mine",
+  verifyToken,
+  requireRole("student"),
+  listMyRegistrations
+);
+
+router.post(
+  "/:eventId/registrations",
+  verifyToken,
+  requireRole("student"),
+  registerForEvent
+);
+
+router.delete(
+  "/:eventId/registrations/me",
+  verifyToken,
+  requireRole("student"),
+  cancelRegistration
+);
+
 router.get("/:eventId/attendees", ...eventManagers, getEventAttendees);
+
 router.get("/:eventId/attendance", ...eventManagers, getAttendance);
 router.get("/:eventId/notifications", ...eventManagers, getEventNotifications);
 router.post("/:eventId/notifications/:notificationId/retry", ...eventManagers, retryEventNotification);
 router.patch("/:id/publish", ...eventManagers, publishEvent);
-router.route("/:id").get(getEvent).put(...eventManagers, updateEvent).delete(...eventManagers, deleteEvent);
-router.get("/:eventId/certificate", verifyToken, requireRole("student"), generateCertificate);
+
+router.route("/:id")
+  .get(getEvent)
+  .put(...eventManagers, updateEvent)
+  .delete(...eventManagers, deleteEvent);
+
+router.get(
+  "/:eventId/certificate",
+  verifyToken,
+  requireRole("student"),
+  generateCertificate
+);
+
 export default router;

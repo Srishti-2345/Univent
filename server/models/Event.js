@@ -8,6 +8,14 @@ const eventSchema = new mongoose.Schema(
     location: { type: String, required: true, trim: true },
     capacity: { type: Number, required: true, min: 1, validate: Number.isInteger },
     // Optional for compatibility with event documents created before clubs were introduced.
+        // Stores metadata for the event poster.
+    // The actual image file is stored in object storage.
+    coverAsset: {
+      objectKey: { type: String, trim: true },
+      contentType: { type: String, trim: true },
+      size: { type: Number, min: 1 },
+      originalName: { type: String, trim: true },
+    },
     clubId: { type: mongoose.Schema.Types.ObjectId, ref: "Club", default: null, index: true },
     status: {
       type: String,

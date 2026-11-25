@@ -1,0 +1,147 @@
+# UniVent 🎓
+
+A campus event and club management platform built for universities. UniVent simplifies student activities — from club administration and event discovery to event registrations, QR-based check-ins, attendance tracking, certificates, volunteer assignments, and event budgeting.
+
+## 🛠 Tech Stack
+
+- **Backend:** Node.js (ES Modules), Express 5, Mongoose, MongoDB, JWT, PDFKit
+- **Frontend:** React, Vite
+- **Infrastructure:** Docker, Docker Compose, MongoDB 7, Silo Object Storage
+- **Storage:** Persistent Docker volumes for database data and uploaded assets
+
+## 🚀 Setup & Installation
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org/) (v18 or later)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (installed and running)
+- Git
+
+### Step 1: Configure Environment Variables
+
+Create `server/.env` using the provided `server/.env.example` file, if available.
+
+Configure the required environment variables according to the example and the backend configuration.
+
+### Step 2: Start Backend Services
+
+From the project root, run:
+
+```bash
+docker compose up -d --build
+```
+
+This starts all three backend services:
+
+| Service | Purpose | Port |
+|---|---|---|
+| MongoDB 7 | Database | 27017 |
+| Silo | Object storage | 9000 |
+| Backend | REST API | 3000 |
+
+Check their status:
+
+```bash
+docker compose ps
+```
+
+Wait until all three services report `healthy`.
+
+### Step 3: Seed Demo Data
+
+Run this command from the project root when setting up demo data:
+
+```bash
+docker compose exec backend npm run seed
+```
+
+### Step 4: Start the Frontend
+
+Open a new terminal:
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Open the application at:
+
+[http://localhost:5173](http://localhost:5173)
+
+### Step 5: Run Smoke Tests
+
+Keep the Docker services running. Open another terminal:
+
+```bash
+cd server
+npm install
+npm run test:smoke
+```
+
+This runs the automated API smoke-test suite for the supported features (F1–F9).
+
+## 🔑 Demo Accounts
+
+The seed script provides the following demo accounts:
+
+| Role | Email | Password |
+|---|---|---|
+| **Super Admin** | `admin@unievent.local` | `AdminPassword123!` |
+| **Club Admin** | `clubadmin@unievent.local` | `OSCadmin123` |
+| **Student** | `student@unievent.local` | `Student123` |
+
+These credentials are for local development and demonstration only.
+
+## 🗄 Infrastructure & Asset Storage
+
+UniVent uses Docker Compose to manage MongoDB, Silo Object Storage, and the backend.
+
+- **MongoDB:** Stores application data.
+- **Silo:** Stores uploaded event posters and other supported assets.
+- **Backend:** Handles API requests and communication with MongoDB and Silo.
+
+### Persistent Volumes
+
+| Volume | Purpose |
+|---|---|
+| `unievent-mongo-data` | MongoDB data |
+| `univent-minio-data` | Uploaded assets |
+
+These named volumes preserve data across normal container restarts and container recreation.
+
+### Service Health Checks
+
+Docker Compose includes health checks for MongoDB, Silo, and the backend. The backend starts after MongoDB and Silo become healthy. Services also use the `unless-stopped` restart policy.
+
+### Storage Console
+
+The Silo management console is available at:
+
+[http://localhost:9001](http://localhost:9001)
+
+## 🔧 Useful Docker Commands
+
+Run these commands from the project root.
+
+| Command | Purpose |
+|---|---|
+| `docker compose up -d --build` | Build and start all services |
+| `docker compose ps` | Check service status |
+| `docker compose logs -f` | View service logs |
+| `docker compose logs -f backend` | View backend logs |
+| `docker compose restart` | Restart services |
+| `docker compose down` | Stop containers without deleting named volumes |
+| `docker volume ls` | List Docker volumes |
+
+**Important:** Avoid `docker compose down -v` unless you intentionally want to delete the named volumes and their stored data.
+
+## 📋 Backend Scripts
+
+| Script | Description |
+|---|---|
+| `npm run dev` | Starts the backend in development mode |
+| `npm start` | Starts the backend server |
+| `npm run seed` | Seeds demo data |
+| `npm run test:smoke` | Runs API smoke tests |
+

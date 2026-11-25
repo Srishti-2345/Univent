@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import Club from "../models/Club.js";
@@ -5,6 +6,17 @@ import { enqueueEventUpdateNotifications } from "../services/notificationService
 
 const writableFields = ["title", "description", "date", "location", "capacity", "status"];
 const validStatuses = ["upcoming", "ongoing", "completed", "cancelled"];
+
+// Add the poster URL to the event response.
+const addCoverUrl = (event) => {
+  const data = event.toObject();
+
+  data.cover = data.coverAsset?.objectKey
+    ? `/api/events/${data._id}/cover`
+    : null;
+
+  return data;
+};
 
 const validateEventData = (data, { partial = false } = {}) => {
   const errors = [];
@@ -69,7 +81,11 @@ const listEvents = async (req, res) => {
       filter.status = req.query.status;
     }
     const events = await Event.find(filter).sort({ date: 1 });
-    return res.status(200).json({ success: true, count: events.length, data: events });
+    return res.status(200).json({
+      success: true,
+      count: events.length,
+      data: events.map(addCoverUrl),
+    });
   } catch (error) {
     return res.status(500).json({ success: false, message: "Server error" });
   }
@@ -95,7 +111,10 @@ const getEvent = async (req, res) => {
     if (event.visibility !== "published") {
       return res.status(404).json({ success: false, message: "Event not found" });
     }
-    return res.status(200).json({ success: true, data: event });
+    return res.status(200).json({
+      success: true,
+      data: addCoverUrl(event),
+    });
   } catch (error) {
     return res.status(500).json({ success: false, message: "Server error" });
   }
