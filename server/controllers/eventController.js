@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import Club from "../models/Club.js";
 import { enqueueEventUpdateNotifications } from "../services/notificationService.js";
+import { recordAuditEvent } from "../services/auditService.js";
+import { escapeRegex, parseDateRange } from "../services/eventDiscovery.js";
 
 const writableFields = ["title", "description", "date", "location", "capacity", "status"];
 const validStatuses = ["upcoming", "ongoing", "completed", "cancelled"];
@@ -80,6 +82,59 @@ const listEvents = async (req, res) => {
       }
       filter.status = req.query.status;
     }
+    if (req.query.clubId !== undefined) {
+      if (typeof req.query.clubId !== "string" || !mongoose.isValidObjectId(req.query.clubId)) {
+        return res.status(400).json({ success: false, message: "clubId must be a valid club id" });
+      }
+      filter.clubId = req.query.clubId;
+    }
+
+    if (req.query.category !== undefined) {
+      if (typeof req.query.category !== "string" || !req.query.category.trim() || req.query.category.length > 80) {
+        return res.status(400).json({ success: false, message: "category must be a non-empty string of at most 80 characters" });
+      }
+      const clubs = await Club.find({ status: "active", category: req.query.category.trim() }).select("_id").lean();
+      const categoryClubIds = clubs.map((club) => club._id);
+      if (filter.clubId && !categoryClubIds.some((id) => String(id) === String(filter.clubId))) {
+        return res.status(200).json({ success: true, count: 0, data: [] });
+      }
+      filter.clubId = filter.clubId || { $in: categoryClubIds };
+    }
+
+    if (req.query.q !== undefined) {
+      if (typeof req.query.q !== "string" || req.query.q.trim().length > 100) {
+        return res.status(400).json({ success: false, message: "q must be a string of at most 100 characters" });
+      }
+      const search = req.query.q.trim();
+      if (search) {
+        const expression = new RegExp(escapeRegex(search), "i");
+        const matchingClubs = await Club.find({ status: "active", name: expression }).select("_id").lean();
+        const conditions = [
+          { title: expression },
+          { description: expression },
+          { location: expression },
+        ];
+        if (matchingClubs.length) {
+          conditions.push({ clubId: { $in: matchingClubs.map((club) => club._id) } });
+        }
+        filter.$or = conditions;
+      }
+    }
+
+    if (req.query.startDate !== undefined || req.query.endDate !== undefined) {
+      let dateRange;
+      try {
+        dateRange = parseDateRange(req.query.startDate, req.query.endDate);
+      } catch (error) {
+        return res.status(400).json({ success: false, message: error.message });
+      }
+      const currentRange = filter.date || {};
+      filter.date = { ...currentRange, ...dateRange };
+      if (currentRange.$gte && dateRange?.$gte && currentRange.$gte > dateRange.$gte) {
+        filter.date.$gte = currentRange.$gte;
+      }
+    }
+
     const events = await Event.find(filter).sort({ date: 1 });
     return res.status(200).json({
       success: true,
@@ -87,6 +142,7 @@ const listEvents = async (req, res) => {
       data: events.map(addCoverUrl),
     });
   } catch (error) {
+    console.error("Event listing failed:", error);
     return res.status(500).json({ success: false, message: "Server error" });
   }
 };
@@ -151,6 +207,21 @@ const updateEvent = async (req, res) => {
         return res.status(409).json({ success: false, message: "Capacity cannot be lower than current active registrations" });
       }
       return res.status(404).json({ success: false, message: "Event not found" });
+    }
+    if (updates.status === "cancelled" && event.status !== "cancelled") {
+      const auditRecorded = await recordAuditEvent({
+        actorId: req.user.id,
+        action: "event.cancelled",
+        targetType: "event",
+        targetId: updatedEvent._id,
+        metadata: { previousStatus: event.status, status: updatedEvent.status },
+      });
+      if (!auditRecorded) {
+        return res.status(503).json({
+          success: false,
+          message: "Event cancellation was saved, but its audit record could not be written. Contact an administrator.",
+        });
+      }
     }
     const notificationFields = ["title", "description", "date", "location", "status"];
     const hasRelevantChange = notificationFields.some((field) => updates[field] !== undefined && String(event[field]) !== String(updatedEvent[field]));

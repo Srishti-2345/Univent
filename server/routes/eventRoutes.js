@@ -37,6 +37,8 @@ import {
 
 import { generateCertificate } from "../controllers/certificateController.js";
 import { getEventNotifications, retryEventNotification } from "../controllers/notificationController.js";
+import { submitFeedback, getMyFeedback, listEventFeedback } from "../controllers/feedbackController.js";
+import { exportEventAttendees } from "../controllers/eventExportController.js";
 
 const router = express.Router();
 
@@ -88,8 +90,12 @@ router.delete(
 );
 
 router.get("/:eventId/attendees", ...eventManagers, getEventAttendees);
+router.get("/:eventId/attendees/export", ...eventManagers, exportEventAttendees);
 
 router.get("/:eventId/attendance", ...eventManagers, getAttendance);
+router.get("/:eventId/feedback/mine", verifyToken, requireRole("student"), getMyFeedback);
+router.get("/:eventId/feedback", ...eventManagers, listEventFeedback);
+router.post("/:eventId/feedback", verifyToken, requireRole("student"), submitFeedback);
 router.get("/:eventId/notifications", ...eventManagers, getEventNotifications);
 router.post("/:eventId/notifications/:notificationId/retry", ...eventManagers, retryEventNotification);
 router.patch("/:id/publish", ...eventManagers, publishEvent);

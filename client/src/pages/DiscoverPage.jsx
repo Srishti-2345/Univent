@@ -1,5 +1,5 @@
 import { ArrowRight, ArrowUpRight, Search, Sparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { clubsApi, eventsApi } from "../api/client.js";
 import EventCard, { formatEventDate, formatEventTime } from "../components/EventCard.jsx";
@@ -12,34 +12,50 @@ export default function DiscoverPage() {
   const [clubs, setClubs] = useState([]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Everything");
+  const [selectedClub, setSelectedClub] = useState(clubId || "");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const requestId = useRef(0);
 
   const load = () => {
+    const currentRequestId = ++requestId.current;
     setLoading(true);
     setError(null);
-    Promise.all([eventsApi.list(), clubsApi.list()])
+    const filters = {
+      q: query.trim(),
+      category: category === "Everything" ? "" : category,
+      clubId: selectedClub,
+      startDate,
+      endDate,
+    };
+    Promise.all([eventsApi.list(filters), clubsApi.list()])
       .then(([eventResponse, clubResponse]) => {
+        if (currentRequestId !== requestId.current) return;
         setEvents(eventResponse.data || []);
         setClubs(clubResponse.data || []);
       })
-      .catch(setError)
-      .finally(() => setLoading(false));
+      .catch((requestError) => {
+        if (currentRequestId === requestId.current) setError(requestError);
+      })
+      .finally(() => {
+        if (currentRequestId === requestId.current) setLoading(false);
+      });
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(load, query ? 250 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      requestId.current += 1;
+    };
+  }, [query, category, selectedClub, startDate, endDate]);
 
   const clubFor = (clubId) => clubs.find((club) => String(club._id) === String(clubId));
   const categories = useMemo(() => ["Everything", ...new Set(clubs.map((club) => club.category).filter(Boolean))], [clubs]);
-  const filteredEvents = useMemo(() => events.filter((event) => {
-    const club = clubFor(event.clubId);
-    if (clubId && String(event.clubId) !== String(clubId)) return false;
-    const matchesCategory = category === "Everything" || club?.category === category;
-    const matchesQuery = `${event.title} ${event.description} ${event.location} ${club?.name || ""}`.toLowerCase().includes(query.toLowerCase());
-    return matchesCategory && matchesQuery;
-  }), [events, clubs, query, category, clubId]);
-  const feature = filteredEvents[0];
-  const rest = filteredEvents.slice(feature ? 1 : 0);
+  const feature = events[0];
+  const rest = events.slice(feature ? 1 : 0);
 
   return (
     <div className="space-y-11">
@@ -81,7 +97,25 @@ export default function DiscoverPage() {
         </div>
       </div>
 
-      {loading ? <LoadingState label="Finding what’s happening on campus..." /> : error ? <ErrorState error={error} onRetry={load} /> : !filteredEvents.length ? (
+      <div className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-3">
+        <label className="text-xs font-semibold text-muted">
+          Club
+          <select value={selectedClub} onChange={(event) => setSelectedClub(event.target.value)} className="form-input mt-2">
+            <option value="">All clubs</option>
+            {clubs.map((club) => <option key={club._id} value={club._id}>{club.name}</option>)}
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-muted">
+          From
+          <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className="form-input mt-2" />
+        </label>
+        <label className="text-xs font-semibold text-muted">
+          Through
+          <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} className="form-input mt-2" />
+        </label>
+      </div>
+
+      {loading ? <LoadingState label="Finding what’s happening on campus..." /> : error ? <ErrorState error={error} onRetry={load} /> : !events.length ? (
         <EmptyState title="Nothing on this list just yet." description="Try a different search or category. Your next favorite thing might be around the corner." />
       ) : (
         <>
@@ -114,7 +148,7 @@ export default function DiscoverPage() {
           )}
 
           <section>
-            <SectionHeading eyebrow="Made for your in-between moments" title="More happening soon" description="A few good reasons to close your laptop and head out." action={<span className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-muted">{filteredEvents.length} events</span>} />
+            <SectionHeading eyebrow="Made for your in-between moments" title="More happening soon" description="A few good reasons to close your laptop and head out." action={<span className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-muted">{events.length} events</span>} />
             {rest.length ? (
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {rest.map((event) => <EventCard key={event._id} event={event} club={clubFor(event.clubId)} />)}

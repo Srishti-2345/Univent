@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import AppShell from "./components/AppShell.jsx";
 import { RequireAuth, RequireRole } from "./components/RouteAccess.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
+import AuditLogPage from "./pages/AuditLogPage.jsx";
 import AdminDashboardPage from "./pages/AdminDashboardPage.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
 import CheckInPage from "./pages/CheckInPage.jsx";
@@ -28,6 +29,9 @@ export default function App() {
           <Route path="dashboard" element={<AdminDashboardPage />} />
           <Route path="manage" element={<ManageEventsPage />} />
           <Route path="check-in" element={<CheckInPage />} />
+        </Route>
+        <Route element={<RequireRole roles={["super_admin"]} />}>
+          <Route path="audit-log" element={<AuditLogPage />} />
         </Route>
         <Route path="auth" element={<AuthPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

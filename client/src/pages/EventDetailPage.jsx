@@ -13,6 +13,11 @@ export default function EventDetailPage() {
   const [event, setEvent] = useState(null);
   const [club, setClub] = useState(null);
   const [registration, setRegistration] = useState(null);
+  const [feedbackState, setFeedbackState] = useState(null);
+  const [feedbackRating, setFeedbackRating] = useState("5");
+  const [feedbackComment, setFeedbackComment] = useState("");
+  const [feedbackSaving, setFeedbackSaving] = useState(false);
+  const [feedbackError, setFeedbackError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -22,12 +27,14 @@ export default function EventDetailPage() {
     setLoading(true);
     setError(null);
     const userRegistrations = user?.role === "student" ? eventsApi.mine() : Promise.resolve({ data: [] });
-    Promise.all([eventsApi.get(eventId), clubsApi.list(), userRegistrations])
-      .then(([eventResponse, clubResponse, registrationsResponse]) => {
+    const userFeedback = user?.role === "student" ? eventsApi.myFeedback(eventId) : Promise.resolve({ data: null });
+    Promise.all([eventsApi.get(eventId), clubsApi.list(), userRegistrations, userFeedback])
+      .then(([eventResponse, clubResponse, registrationsResponse, feedbackResponse]) => {
         const nextEvent = eventResponse.data;
         setEvent(nextEvent);
         setClub((clubResponse.data || []).find((item) => String(item._id) === String(nextEvent.clubId)) || null);
         setRegistration((registrationsResponse.data || []).find((item) => String(item.event?._id || item.eventId) === String(eventId)) || null);
+        setFeedbackState(feedbackResponse.data);
       })
       .catch(setError)
       .finally(() => setLoading(false));
@@ -80,6 +87,23 @@ export default function EventDetailPage() {
     }
   };
 
+  const submitFeedback = async (eventValue) => {
+    eventValue.preventDefault();
+    setFeedbackSaving(true);
+    setFeedbackError("");
+    try {
+      const response = await eventsApi.submitFeedback(eventId, {
+        rating: Number(feedbackRating),
+        comment: feedbackComment,
+      });
+      setFeedbackState({ feedback: response.data, canSubmit: false });
+    } catch (requestError) {
+      setFeedbackError(requestError.message);
+    } finally {
+      setFeedbackSaving(false);
+    }
+  };
+
   if (loading) return <LoadingState label="Opening event details..." />;
   if (error) return <ErrorState error={error} onRetry={load} />;
   if (!event) return <EmptyState title="This event has wandered off." description="It may have ended or the link may be out of date." action={<Link to="/explore" className="font-semibold underline">Back to discover</Link>} />;
@@ -121,6 +145,35 @@ export default function EventDetailPage() {
                 <p className="mt-1 text-xs text-muted">Meet us there</p>
               </div>
             </div>
+            {registration?.checkedInAt && (
+              <section className="mt-8 rounded-2xl border border-line bg-paper p-5">
+                <h2 className="font-display text-xl font-semibold text-ink">How was the event?</h2>
+                <p className="mt-1 text-sm text-muted">Feedback is available to attendees who checked in. One response per event.</p>
+                {feedbackState?.feedback ? (
+                  <div className="mt-4 rounded-xl bg-white p-4">
+                    <p className="text-sm font-semibold text-ink">Thanks for sharing — {feedbackState.feedback.rating}/5</p>
+                    {feedbackState.feedback.comment && <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted">{feedbackState.feedback.comment}</p>}
+                  </div>
+                ) : feedbackState?.canSubmit ? (
+                  <form onSubmit={submitFeedback} className="mt-4 space-y-3">
+                    <label className="block text-xs font-semibold text-muted">
+                      Rating
+                      <select value={feedbackRating} onChange={(event) => setFeedbackRating(event.target.value)} className="form-input mt-2">
+                        {[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} / 5</option>)}
+                      </select>
+                    </label>
+                    <label className="block text-xs font-semibold text-muted">
+                      Comment (optional)
+                      <textarea value={feedbackComment} onChange={(event) => setFeedbackComment(event.target.value)} maxLength={1000} rows={3} className="form-input mt-2 resize-y" placeholder="What should the organizers know?" />
+                    </label>
+                    {feedbackError && <p className="text-sm text-rose-700" role="alert">{feedbackError}</p>}
+                    <Button type="submit" disabled={feedbackSaving}>{feedbackSaving ? "Sending feedback..." : "Submit feedback"}</Button>
+                  </form>
+                ) : (
+                  <p className="mt-3 text-sm text-muted">Feedback was already submitted for this event.</p>
+                )}
+              </section>
+            )}
           </div>
 
           <aside className="h-fit rounded-[1.7rem] bg-paper p-5 sm:p-6">

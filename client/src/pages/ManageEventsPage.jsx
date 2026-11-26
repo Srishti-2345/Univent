@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   CircleAlert,
+  Download,
   MapPin,
   RotateCcw,
   Trash2,
@@ -49,6 +50,8 @@ export default function ManageEventsPage() {
   const [selectedId, setSelectedId] = useState("");
   const [attendance, setAttendance] = useState(null);
   const [attendees, setAttendees] = useState([]);
+  const [eventFeedback, setEventFeedback] = useState({ averageRating: null, feedback: [] });
+  const [exportingAttendees, setExportingAttendees] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notificationCounts, setNotificationCounts] = useState({});
   const [retryingNotificationId, setRetryingNotificationId] = useState("");
@@ -116,6 +119,7 @@ export default function ManageEventsPage() {
     if (!selectedId) {
       setAttendance(null);
       setAttendees([]);
+      setEventFeedback({ averageRating: null, feedback: [] });
       setNotifications([]);
       setNotificationCounts({});
       setDetailsLoading(false);
@@ -129,12 +133,17 @@ export default function ManageEventsPage() {
       eventsApi.attendance(selectedId),
       eventsApi.attendees(selectedId),
       eventsApi.notifications(selectedId),
+      eventsApi.feedback(selectedId),
     ])
-      .then(([attendanceResponse, attendeesResponse, notificationResponse]) => {
+      .then(([attendanceResponse, attendeesResponse, notificationResponse, feedbackResponse]) => {
         setAttendance(attendanceResponse.data);
         setAttendees(attendeesResponse.data || []);
         setNotifications(notificationResponse.data?.notifications || []);
         setNotificationCounts(notificationResponse.data?.counts || {});
+        setEventFeedback({
+          ...(feedbackResponse.data || { averageRating: null, feedback: [] }),
+          count: feedbackResponse.count || 0,
+        });
       })
       .catch((requestError) => setDetailsError(requestError))
       .finally(() => setDetailsLoading(false));
@@ -326,6 +335,26 @@ export default function ManageEventsPage() {
       setMessage(requestError.message);
     } finally {
       setRetryingNotificationId("");
+    }
+  };
+
+  const exportAttendees = async () => {
+    if (!selectedId) return;
+    setExportingAttendees(true);
+    setMessage("");
+    try {
+      const csv = await eventsApi.exportAttendees(selectedId);
+      const url = URL.createObjectURL(csv);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `event-attendees-${selectedId}.csv`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      setMessage("Attendee CSV exported.");
+    } catch (requestError) {
+      setMessage(requestError.message);
+    } finally {
+      setExportingAttendees(false);
     }
   };
 
@@ -575,9 +604,12 @@ export default function ManageEventsPage() {
                         <h3 className="font-display text-lg font-semibold">
                           Attendee list
                         </h3>
-                        <span className="text-xs text-muted">
-                          {attendees.length} people
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-muted">{attendees.length} people</span>
+                          <Button variant="secondary" className="!px-3 !py-2 text-xs" onClick={exportAttendees} disabled={exportingAttendees}>
+                            <Download size={14} />{exportingAttendees ? "Exporting..." : "Export CSV"}
+                          </Button>
+                        </div>
                       </div>
 
                       {attendees.length ? (
@@ -619,6 +651,30 @@ export default function ManageEventsPage() {
                           Your first registration will appear here.
                         </p>
                       )}
+                      <div className="mt-8 border-t border-line pt-6">
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <h3 className="font-display text-lg font-semibold">Event feedback</h3>
+                            <p className="mt-1 text-xs text-muted">Ratings and comments are shown without attendee account details.</p>
+                          </div>
+                          <span className="rounded-full bg-lime/40 px-3 py-1.5 text-xs font-bold">
+                            {eventFeedback.averageRating === null ? "No ratings" : `${eventFeedback.averageRating} / 5 · ${eventFeedback.count || 0}`}
+                          </span>
+                        </div>
+                        {eventFeedback.feedback?.length ? (
+                          <div className="mt-3 divide-y divide-line">
+                            {eventFeedback.feedback.map((item) => (
+                              <article key={item._id} className="py-3">
+                                <p className="text-sm font-semibold text-ink">{item.rating} / 5</p>
+                                {item.comment && <p className="mt-1 whitespace-pre-line text-sm leading-6 text-muted">{item.comment}</p>}
+                                <p className="mt-1 text-[11px] text-muted">{new Date(item.createdAt).toLocaleDateString()}</p>
+                              </article>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="mt-3 rounded-2xl bg-paper px-4 py-5 text-sm text-muted">No feedback submitted for this event yet.</p>
+                        )}
+                      </div>
                       <div className="mt-8 border-t border-line pt-6">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>

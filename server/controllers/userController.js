@@ -1,6 +1,7 @@
 import User from "../models/User.js";
 import Club from "../models/Club.js";
 import mongoose from "mongoose";
+import { recordAuditEvent } from "../services/auditService.js";
 
 const ALLOWED_ROLES = ["student", "club_admin", "super_admin"];
 
@@ -75,9 +76,32 @@ const updateUserRole = async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found" });
     }
 
+    const previousRole = user.role;
+    const previousClubId = user.clubId ? String(user.clubId) : null;
     user.role = role;
     user.clubId = role === "club_admin" ? clubId : null;
     await user.save();
+
+    if (previousRole !== user.role || previousClubId !== (user.clubId ? String(user.clubId) : null)) {
+      const auditRecorded = await recordAuditEvent({
+        actorId: req.user.id,
+        action: "user.role_changed",
+        targetType: "user",
+        targetId: user._id,
+        metadata: {
+          previousRole,
+          role: user.role,
+          previousClubId,
+          clubId: user.clubId ? String(user.clubId) : null,
+        },
+      });
+      if (!auditRecorded) {
+        return res.status(503).json({
+          success: false,
+          message: "The role change was saved, but its audit record could not be written. Contact an administrator.",
+        });
+      }
+    }
 
     res.status(200).json({
       success: true,
