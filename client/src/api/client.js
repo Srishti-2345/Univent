@@ -34,7 +34,7 @@ export async function request(path, { method = "GET", body, signal } = {}) {
     }
   }
 
-  const mockEventAction = /^\/events\/([^/]+)\/registrations(?:\/me)?$/.exec(route);
+  const mockEventAction = /^\/events\/([^/]+)\/(?:registrations(?:\/me)?|feedback(?:\/mine)?)$/.exec(route);
   if (mockEventAction && !/^[a-f\d]{24}$/i.test(mockEventAction[1])) {
     const mockEvent = getMockEventById(mockEventAction[1]);
     if (!mockEvent) throw new ApiError("Unknown mock event", 404);
@@ -42,7 +42,7 @@ export async function request(path, { method = "GET", body, signal } = {}) {
     const token = window.localStorage.getItem("univent-token");
     let liveResponse;
     try {
-      liveResponse = await fetch(`${API_BASE_URL}/events?upcoming=true`, {
+      liveResponse = await fetch(`${API_BASE_URL}/events`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         signal,
       });
@@ -119,7 +119,13 @@ export const clubsApi = {
 };
 
 export const eventsApi = {
-  list: () => request("/events?upcoming=true"),
+  list: (filters = {}) => {
+    const params = new URLSearchParams({ upcoming: "true" });
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+    });
+    return request(`/events?${params.toString()}`);
+  },
   get: (eventId) => request(`/events/${eventId}`),
   mine: () => request("/events/registrations/mine"),
   managed: () => request("/events/managed"),
@@ -134,8 +140,33 @@ export const eventsApi = {
   publish: (eventId) => request(`/events/${eventId}/publish`, { method: "PATCH", body: {} }),
   delete: (eventId) => request(`/events/${eventId}`, { method: "DELETE" }),
   attendees: (eventId) => request(`/events/${eventId}/attendees`),
+  feedback: (eventId) => request(`/events/${eventId}/feedback`),
+  myFeedback: (eventId) => request(`/events/${eventId}/feedback/mine`),
+  submitFeedback: (eventId, body) => request(`/events/${eventId}/feedback`, { method: "POST", body }),
+  exportAttendees: async (eventId) => {
+    const token = window.localStorage.getItem("univent-token");
+    let response;
+    try {
+      response = await fetch(`${API_BASE_URL}/events/${eventId}/attendees/export`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        cache: "no-store",
+      });
+    } catch {
+      throw new ApiError("Could not reach the Univent server. Check that the backend is running on port 3000.", 0);
+    }
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      if (response.status === 401) window.dispatchEvent(new Event("univent:session-expired"));
+      throw new ApiError(payload?.message || `Request failed with status ${response.status}`, response.status);
+    }
+    return response.blob();
+  },
   attendance: (eventId) => request(`/events/${eventId}/attendance`),
   notifications: (eventId) => request(`/events/${eventId}/notifications?limit=100`),
   retryNotification: (eventId, notificationId) => request(`/events/${eventId}/notifications/${notificationId}/retry`, { method: "POST", body: {} }),
   checkIn: (checkInToken) => request("/events/registrations/check-in", { method: "POST", body: { checkInToken } }),
+};
+
+export const auditApi = {
+  list: (page = 1) => request(`/audit-logs?page=${page}&limit=50`),
 };

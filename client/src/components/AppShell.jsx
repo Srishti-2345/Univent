@@ -1,4 +1,4 @@
-import { CalendarDays, Compass, LayoutDashboard, LogOut, Menu, QrCode, Settings2, Sparkles, TicketCheck, UserRound, X } from "lucide-react";
+import { CalendarDays, Compass, LayoutDashboard, LogOut, Menu, QrCode, Settings2, ShieldCheck, Sparkles, TicketCheck, UserRound, X } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -11,6 +11,7 @@ const links = [
   { to: "/account", label: "My profile", icon: UserRound, signedInOnly: true },
   { to: "/manage", label: "Manage events", icon: CalendarDays, managersOnly: true },
   { to: "/check-in", label: "Check-in desk", icon: QrCode, managersOnly: true },
+  { to: "/audit-log", label: "Audit log", icon: ShieldCheck, superAdminOnly: true },
 ];
 
 export default function AppShell() {
@@ -18,7 +19,7 @@ export default function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const visibleLinks = links.filter((link) => (!link.managersOnly || ["club_admin", "super_admin"].includes(user?.role)) && (!link.signedInOnly || user));
+  const visibleLinks = links.filter((link) => (!link.managersOnly || ["club_admin", "super_admin"].includes(user?.role)) && (!link.signedInOnly || user) && (!link.superAdminOnly || user?.role === "super_admin"));
 
   const closeMenu = () => setMenuOpen(false);
 

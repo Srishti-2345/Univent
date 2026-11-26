@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
+import { recordAuditEvent } from "../services/auditService.js";
 
 const writableFields = ["description", "category", "facultyCoordinator", "contactEmail"];
 const validStatuses = ["pending", "active", "suspended"];
@@ -215,8 +216,26 @@ const updateClubStatus = async (req, res) => {
   }
 
   try {
-    const club = await Club.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true });
+    const club = await Club.findById(req.params.id);
     if (!club) return res.status(404).json({ success: false, message: "Club not found" });
+    const previousStatus = club.status;
+    club.status = req.body.status;
+    await club.save();
+    if (previousStatus !== club.status) {
+      const auditRecorded = await recordAuditEvent({
+        actorId: req.user.id,
+        action: "club.status_changed",
+        targetType: "club",
+        targetId: club._id,
+        metadata: { previousStatus, status: club.status },
+      });
+      if (!auditRecorded) {
+        return res.status(503).json({
+          success: false,
+          message: "The club status was saved, but its audit record could not be written. Contact an administrator.",
+        });
+      }
+    }
     return res.status(200).json({ success: true, message: "Club status updated", data: club });
   } catch (error) {
     console.error("Club status update failed:", error);

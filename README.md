@@ -145,3 +145,14 @@ Run these commands from the project root.
 | `npm run seed` | Seeds demo data |
 | `npm run test:smoke` | Runs API smoke tests |
 
+## Feedback, discovery, audit and release governance
+
+- Students may submit one 1–5 rating and optional comment after a successful event check-in. Event organizers see feedback without attendee account details.
+- Event discovery supports server-side text search, category, club, and date-range filters. Date ranges include the entire selected end date.
+- Event admins may export only their own event's active attendee list. The CSV omits email addresses and roll numbers; exports are audit-logged.
+- Super admins can view the audit log at `/audit-log`. It records club status changes, user role changes, event cancellations, and attendee CSV exports. Do not put credentials, tokens, or unnecessary personal data in audit metadata.
+
+### F21 release sign-off
+
+Deployment configuration and container readiness, production authentication/check-in validation, notification configuration, and the release checklist must be reviewed by their respective owners. Before public release, all four members sign off on HTTPS, production configuration, restricted admin bootstrap, database access controls, health endpoint, structured logs, and a tested backup-and-restore procedure.
+
