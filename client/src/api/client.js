@@ -118,6 +118,39 @@ export const clubsApi = {
   get: (clubId) => request(`/clubs/${clubId}`),
 };
 
+async function fetchBlob(path) {
+  const token = window.localStorage.getItem("univent-token");
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError("Could not reach the Univent server. Check that the backend is running on port 3000.", 0);
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    if (response.status === 401) window.dispatchEvent(new Event("univent:session-expired"));
+    throw new ApiError(payload?.message || `Request failed with status ${response.status}`, response.status);
+  }
+  const disposition = response.headers.get("content-disposition") || "";
+  const match = /filename="?([^"]+)"?/i.exec(disposition);
+  return {
+    blob: await response.blob(),
+    filename: match?.[1] || "",
+  };
+}
+
+export function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 export const eventsApi = {
   list: (filters = {}) => {
     const params = new URLSearchParams({ upcoming: "true" });
@@ -144,27 +177,29 @@ export const eventsApi = {
   myFeedback: (eventId) => request(`/events/${eventId}/feedback/mine`),
   submitFeedback: (eventId, body) => request(`/events/${eventId}/feedback`, { method: "POST", body }),
   exportAttendees: async (eventId) => {
-    const token = window.localStorage.getItem("univent-token");
-    let response;
-    try {
-      response = await fetch(`${API_BASE_URL}/events/${eventId}/attendees/export`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        cache: "no-store",
-      });
-    } catch {
-      throw new ApiError("Could not reach the Univent server. Check that the backend is running on port 3000.", 0);
-    }
-    if (!response.ok) {
-      const payload = await response.json().catch(() => null);
-      if (response.status === 401) window.dispatchEvent(new Event("univent:session-expired"));
-      throw new ApiError(payload?.message || `Request failed with status ${response.status}`, response.status);
-    }
-    return response.blob();
+    const { blob } = await fetchBlob(`/events/${eventId}/attendees/export`);
+    return blob;
   },
+  downloadCertificate: (eventId) => fetchBlob(`/events/${eventId}/certificate`),
   attendance: (eventId) => request(`/events/${eventId}/attendance`),
   notifications: (eventId) => request(`/events/${eventId}/notifications?limit=100`),
   retryNotification: (eventId, notificationId) => request(`/events/${eventId}/notifications/${notificationId}/retry`, { method: "POST", body: {} }),
   checkIn: (checkInToken) => request("/events/registrations/check-in", { method: "POST", body: { checkInToken } }),
+};
+
+export const volunteersApi = {
+  listForEvent: (eventId) => request(`/volunteers/events/${eventId}`),
+  assign: (eventId, body) => request(`/volunteers/events/${eventId}`, { method: "POST", body }),
+  update: (volunteerId, body) => request(`/volunteers/${volunteerId}`, { method: "PATCH", body }),
+  remove: (volunteerId) => request(`/volunteers/${volunteerId}`, { method: "DELETE" }),
+  myDuties: () => request("/volunteers/my-duties"),
+};
+
+export const financesApi = {
+  listForEvent: (eventId) => request(`/finances/events/${eventId}`),
+  create: (eventId, body) => request(`/finances/events/${eventId}`, { method: "POST", body }),
+  update: (entryId, body) => request(`/finances/${entryId}`, { method: "PATCH", body }),
+  remove: (entryId) => request(`/finances/${entryId}`, { method: "DELETE" }),
 };
 
 export const auditApi = {

@@ -1,7 +1,7 @@
-import { ArrowLeft, ArrowUpRight, CalendarDays, Check, Clock3, MapPin, Share2, Users } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Award, CalendarDays, Check, Clock3, MapPin, Share2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { clubsApi, eventsApi } from "../api/client.js";
+import { clubsApi, downloadBlob, eventsApi } from "../api/client.js";
 import { formatEventDate, formatEventTime } from "../components/EventCard.jsx";
 import { Button, EmptyState, ErrorState, LoadingState, Notice } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -20,6 +20,7 @@ export default function EventDetailPage() {
   const [feedbackError, setFeedbackError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [downloadingCert, setDownloadingCert] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState("");
 
@@ -84,6 +85,20 @@ export default function EventDetailPage() {
       setNotice("Event link copied.");
     } catch {
       setNotice("Couldn’t copy the link. Copy the address from your browser instead.");
+    }
+  };
+
+  const downloadCertificate = async () => {
+    setDownloadingCert(true);
+    setNotice("");
+    try {
+      const { blob, filename } = await eventsApi.downloadCertificate(eventId);
+      downloadBlob(blob, filename || `UniVent_Certificate_${eventId}.pdf`);
+      setNotice("Certificate downloaded.");
+    } catch (requestError) {
+      setNotice(requestError.message || "Could not download certificate.");
+    } finally {
+      setDownloadingCert(false);
     }
   };
 
@@ -190,6 +205,12 @@ export default function EventDetailPage() {
               <div>
                 <Notice variant="success">You’re on the list! Your check-in pass is ready.</Notice>
                 <Link to="/my-events" className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white">View my pass <Check size={16} /></Link>
+                {registration.checkedInAt && (
+                  <Button variant="accent" disabled={downloadingCert} onClick={downloadCertificate} className="mt-2 w-full">
+                    <Award size={16} />
+                    {downloadingCert ? "Generating..." : "Download certificate"}
+                  </Button>
+                )}
                 {!registration.checkedInAt && <Button variant="ghost" disabled={busy} onClick={cancel} className="mt-2 w-full">Cancel registration</Button>}
               </div>
             ) : (
