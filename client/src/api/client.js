@@ -164,7 +164,12 @@ export const eventsApi = {
   attendance: (eventId) => request(`/events/${eventId}/attendance`),
   notifications: (eventId) => request(`/events/${eventId}/notifications?limit=100`),
   retryNotification: (eventId, notificationId) => request(`/events/${eventId}/notifications/${notificationId}/retry`, { method: "POST", body: {} }),
-  checkIn: (checkInToken) => request("/events/registrations/check-in", { method: "POST", body: { checkInToken } }),
+  checkIn: (checkInToken, eventId) => request("/events/registrations/check-in", {
+    method: "POST",
+    body: { checkInToken, ...(eventId ? { eventId } : {}) },
+  }),
+  lookupRegistrations: (eventId, q = "") => request(`/events/${eventId}/registrations/lookup?q=${encodeURIComponent(q)}`),
+  checkInByRegistration: (eventId, registrationId) => request(`/events/${eventId}/registrations/${registrationId}/check-in`, { method: "POST", body: {} }),
 };
 
 export const operatorsApi = {

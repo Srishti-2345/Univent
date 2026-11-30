@@ -36,7 +36,7 @@ const registerForEvent = async (req, res) => {
       if (existing) {
         const updated = await Registration.findOneAndUpdate(
           { _id: existing._id, status: "cancelled" },
-          { $set: { status: "active", checkInToken: token, checkedInAt: null } },
+          { $set: { status: "active", checkInToken: token, checkedInAt: null, checkedInBy: null } },
           { new: true, runValidators: true }
         );
         if (!updated) {
@@ -104,37 +104,141 @@ const listMyRegistrations = async (req, res) => {
   }
 };
 
+const buildCheckInPayload = (registration, event) => ({
+  registrationId: registration._id,
+  eventId: event._id,
+  checkedInAt: registration.checkedInAt,
+  checkedInBy: registration.checkedInBy || null,
+  attendee: registration.userId
+    ? {
+        id: registration.userId._id,
+        name: registration.userId.name,
+        email: registration.userId.email,
+        rollNumber: registration.userId.rollNumber || null,
+      }
+    : null,
+});
+
+const executeCheckIn = async (registration, event, actorId, res) => {
+  if (registration.status !== "active") {
+    return res.status(409).json({ success: false, message: "Registration is not active" });
+  }
+  if (!event || event.visibility !== "published" || ["cancelled", "completed"].includes(event.status)) {
+    return res.status(409).json({ success: false, message: "Event is not accepting check-ins" });
+  }
+  if (registration.checkedInAt) {
+    return res.status(200).json({
+      success: true,
+      alreadyCheckedIn: true,
+      message: "Attendee was already checked in",
+      data: buildCheckInPayload(registration, event),
+    });
+  }
+  const checkedIn = await Registration.findOneAndUpdate(
+    { _id: registration._id, status: "active", checkedInAt: null },
+    { $set: { checkedInAt: new Date(), checkedInBy: actorId } },
+    { new: true }
+  ).populate("userId", "name email rollNumber");
+  const result = checkedIn || await Registration.findById(registration._id).populate("userId", "name email rollNumber");
+  return res.status(200).json({
+    success: true,
+    alreadyCheckedIn: !checkedIn,
+    message: checkedIn ? "Check-in successful" : "Attendee was already checked in",
+    data: buildCheckInPayload(result, event),
+  });
+};
+
 const checkIn = async (req, res) => {
   const { checkInToken } = req.body;
+  const targetEventId = req.params.eventId || req.body.eventId;
+
   if (typeof checkInToken !== "string" || !checkInToken) {
     return res.status(400).json({ success: false, message: "checkInToken is required" });
   }
+  if (targetEventId !== undefined && !eventIdIsValid(targetEventId)) {
+    return res.status(400).json({ success: false, message: "Invalid event id" });
+  }
+
   try {
-    const registration = await Registration.findOne({ checkInToken }).select("+checkInToken").populate("eventId");
+    const registration = await Registration.findOne({ checkInToken })
+      .select("+checkInToken")
+      .populate("eventId")
+      .populate("userId", "name email rollNumber");
     if (!registration) return res.status(404).json({ success: false, message: "Invalid check-in token" });
-    if (registration.status !== "active") return res.status(409).json({ success: false, message: "Registration is not active" });
     const event = registration.eventId;
-    if (!event || event.visibility !== "published" || ["cancelled", "completed"].includes(event.status)) {
-      return res.status(409).json({ success: false, message: "Event is not accepting check-ins" });
+    if (!event) return res.status(404).json({ success: false, message: "Event not found" });
+
+    if (targetEventId && String(event._id) !== String(targetEventId)) {
+      return res.status(409).json({ success: false, message: "This pass belongs to a different event" });
     }
     if (!(await hasEventCheckInAccess(req.user, event))) {
       return res.status(403).json({ success: false, message: "You do not have access to this event" });
     }
-    if (registration.checkedInAt) {
-      return res.status(200).json({ success: true, alreadyCheckedIn: true, message: "Attendee was already checked in", data: { registrationId: registration._id, checkedInAt: registration.checkedInAt } });
+
+    return executeCheckIn(registration, event, req.user.id, res);
+  } catch {
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+const lookupRegistrations = async (req, res) => {
+  const { eventId } = req.params;
+  if (!eventIdIsValid(eventId)) return res.status(400).json({ success: false, message: "Invalid event id" });
+
+  const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
+
+  try {
+    const event = await Event.findById(eventId);
+    if (!event) return res.status(404).json({ success: false, message: "Event not found" });
+    if (!(await hasEventCheckInAccess(req.user, event))) {
+      return res.status(403).json({ success: false, message: "You do not have access to this event" });
     }
-    const checkedIn = await Registration.findOneAndUpdate(
-      { _id: registration._id, status: "active", checkedInAt: null },
-      { $set: { checkedInAt: new Date() } },
-      { new: true }
-    );
-    const result = checkedIn || await Registration.findById(registration._id);
+
+    const registrations = await Registration.find({ eventId, status: "active" })
+      .populate("userId", "name email rollNumber")
+      .select("userId status checkedInAt checkedInBy createdAt")
+      .sort({ createdAt: 1 });
+
+    const filtered = q
+      ? registrations.filter((reg) => {
+          const name = (reg.userId?.name || "").toLowerCase();
+          const email = (reg.userId?.email || "").toLowerCase();
+          const roll = (reg.userId?.rollNumber || "").toLowerCase();
+          const regId = String(reg._id).toLowerCase();
+          return name.includes(q) || email.includes(q) || roll.includes(q) || regId.includes(q);
+        })
+      : registrations;
+
     return res.status(200).json({
       success: true,
-      alreadyCheckedIn: !checkedIn,
-      message: checkedIn ? "Check-in successful" : "Attendee was already checked in",
-      data: { registrationId: result._id, checkedInAt: result.checkedInAt },
+      count: filtered.length,
+      data: filtered.slice(0, 50),
     });
+  } catch {
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+const checkInByRegistration = async (req, res) => {
+  const { eventId, registrationId } = req.params;
+  if (!eventIdIsValid(eventId) || !eventIdIsValid(registrationId)) {
+    return res.status(400).json({ success: false, message: "Invalid event or registration id" });
+  }
+
+  try {
+    const event = await Event.findById(eventId);
+    if (!event) return res.status(404).json({ success: false, message: "Event not found" });
+    if (!(await hasEventCheckInAccess(req.user, event))) {
+      return res.status(403).json({ success: false, message: "You do not have access to this event" });
+    }
+
+    const registration = await Registration.findOne({ _id: registrationId, eventId })
+      .populate("userId", "name email rollNumber");
+    if (!registration) {
+      return res.status(404).json({ success: false, message: "Registration not found for this event" });
+    }
+
+    return executeCheckIn(registration, event, req.user.id, res);
   } catch {
     return res.status(500).json({ success: false, message: "Server error" });
   }
@@ -177,4 +281,4 @@ const getAttendance = async (req, res) => {
   }
 };
 
-export { registerForEvent, cancelRegistration, listMyRegistrations, checkIn, getEventAttendees, getAttendance };
+export { registerForEvent, cancelRegistration, listMyRegistrations, checkIn, lookupRegistrations, checkInByRegistration, getEventAttendees, getAttendance };

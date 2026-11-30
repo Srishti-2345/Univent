@@ -7,6 +7,7 @@ const registrationSchema = new mongoose.Schema(
     status: { type: String, enum: ["active", "cancelled"], default: "active", index: true },
     checkInToken: { type: String, required: true, unique: true, select: false },
     checkedInAt: { type: Date, default: null },
+    checkedInBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   },
   { timestamps: true }
 );

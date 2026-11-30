@@ -21,6 +21,8 @@ import {
   cancelRegistration,
   listMyRegistrations,
   checkIn,
+  lookupRegistrations,
+  checkInByRegistration,
   getEventAttendees,
   getAttendance,
 } from "../controllers/registrationController.js";
@@ -68,6 +70,9 @@ router.route("/")
 router.get("/managed", ...eventManagers, listManagedEvents);
 
 router.post("/registrations/check-in", verifyToken, checkIn);
+router.post("/:eventId/check-in", verifyToken, checkIn);
+router.get("/:eventId/registrations/lookup", verifyToken, lookupRegistrations);
+router.post("/:eventId/registrations/:registrationId/check-in", verifyToken, checkInByRegistration);
 
 router.get(
   "/registrations/mine",

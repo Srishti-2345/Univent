@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CircleCheck, QrCode, ScanLine, ShieldCheck, UserRoundCheck } from "lucide-react";
+import { ArrowRight, Check, CircleCheck, QrCode, ScanLine, Search, ShieldCheck, UserRoundCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { eventsApi, operatorsApi } from "../api/client.js";
@@ -14,6 +14,7 @@ export default function CheckInPage() {
   const [attendees, setAttendees] = useState([]);
   const [attendance, setAttendance] = useState(null);
   const [token, setToken] = useState("");
+  const [lookupQuery, setLookupQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [listLoading, setListLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -48,7 +49,10 @@ export default function CheckInPage() {
     if (!selectedId) return;
     setListLoading(true);
     setListError(null);
-    Promise.all([eventsApi.attendees(selectedId), eventsApi.attendance(selectedId)])
+    const listPromise = lookupQuery.trim()
+      ? eventsApi.lookupRegistrations(selectedId, lookupQuery.trim())
+      : eventsApi.attendees(selectedId);
+    Promise.all([listPromise, eventsApi.attendance(selectedId)])
       .then(([attendeeResponse, attendanceResponse]) => {
         setAttendees(attendeeResponse.data || []);
         setAttendance(attendanceResponse.data);
@@ -62,7 +66,7 @@ export default function CheckInPage() {
     loadAttendees();
     const refreshTimer = window.setInterval(loadAttendees, 5000);
     return () => window.clearInterval(refreshTimer);
-  }, [selectedId]);
+  }, [selectedId, lookupQuery]);
 
   const submitToken = async (event) => {
     event.preventDefault();
@@ -74,9 +78,24 @@ export default function CheckInPage() {
     setBusy(true);
     setResult(null);
     try {
-      const response = await eventsApi.checkIn(checkInToken);
+      const response = await eventsApi.checkIn(checkInToken, selectedId);
       setResult({ type: response.alreadyCheckedIn ? "duplicate" : "success", message: response.message, data: response.data });
       setToken("");
+      loadAttendees();
+    } catch (requestError) {
+      setResult({ type: "error", message: requestError.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const checkInManual = async (registrationId) => {
+    if (!selectedId || !registrationId) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      const response = await eventsApi.checkInByRegistration(selectedId, registrationId);
+      setResult({ type: response.alreadyCheckedIn ? "duplicate" : "success", message: response.message, data: response.data });
       loadAttendees();
     } catch (requestError) {
       setResult({ type: "error", message: requestError.message });
@@ -122,6 +141,12 @@ export default function CheckInPage() {
                   {result.type === "success" ? "They’re in!" : result.type === "duplicate" ? "Already checked in" : "Couldn’t check in"}
                 </div>
                 <p className="mt-1 text-sm leading-5">{result.message}</p>
+                {result.data?.attendee?.name && (
+                  <p className="mt-1.5 text-xs font-semibold">
+                    {result.data.attendee.name}
+                    {result.data.attendee.rollNumber ? ` · ${result.data.attendee.rollNumber}` : ""}
+                  </p>
+                )}
               </div>
             )}
 
@@ -148,7 +173,18 @@ export default function CheckInPage() {
                   <CountCard label="Arrived" value={attendance?.checkedIn ?? 0} />
                   <CountCard label="Capacity" value={attendance?.capacity ?? 0} />
                 </div>
-                <div className="mt-7 max-h-[360px] overflow-y-auto">
+                <div className="mt-5 flex items-center gap-2 rounded-full border border-line bg-paper px-4 py-2.5 focus-within:border-ink/40">
+                  <Search size={16} className="text-muted" />
+                  <input
+                    type="search"
+                    value={lookupQuery}
+                    onChange={(event) => setLookupQuery(event.target.value)}
+                    placeholder="Manual lookup by name, roll no, email, or registration ID"
+                    aria-label="Manual registration lookup"
+                    className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted/70"
+                  />
+                </div>
+                <div className="mt-5 max-h-[360px] overflow-y-auto">
                   <div className="mb-2 flex items-center justify-between">
                     <h3 className="font-display text-lg font-semibold">Expected guests</h3>
                     <span className="text-xs text-muted">{attendees.filter((attendee) => !attendee.checkedInAt).length} not arrived</span>
@@ -162,11 +198,22 @@ export default function CheckInPage() {
                             <p className="truncate text-sm font-semibold">{attendee.userId?.name || "Attendee"}</p>
                             <p className="truncate text-xs text-muted">{attendee.userId?.rollNumber || attendee.userId?.email}</p>
                           </div>
-                          <span className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${attendee.checkedInAt ? "bg-emerald-50 text-emerald-700" : "bg-paper text-muted"}`}>{attendee.checkedInAt ? "Here" : "Expected"}</span>
+                          {attendee.checkedInAt ? (
+                            <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-700">Here</span>
+                          ) : (
+                            <Button
+                              variant="secondary"
+                              disabled={busy}
+                              className="!px-3 !py-1.5 text-xs"
+                              onClick={() => checkInManual(attendee._id || attendee.id)}
+                            >
+                              Check in
+                            </Button>
+                          )}
                         </div>
                       ))}
                     </div>
-                  ) : <p className="rounded-2xl bg-paper px-4 py-5 text-sm text-muted">Registrations will show up here.</p>}
+                  ) : <p className="rounded-2xl bg-paper px-4 py-5 text-sm text-muted">{lookupQuery.trim() ? "No matching registrations found." : "Registrations will show up here."}</p>}
                 </div>
               </>
             )}
