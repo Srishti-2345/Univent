@@ -10,7 +10,7 @@ const links = [
   { to: "/dashboard", label: "Admin dashboard", icon: LayoutDashboard, managersOnly: true },
   { to: "/account", label: "My profile", icon: UserRound, signedInOnly: true },
   { to: "/manage", label: "Manage events", icon: CalendarDays, managersOnly: true },
-  { to: "/check-in", label: "Check-in desk", icon: QrCode, managersOnly: true },
+  { to: "/check-in", label: "Check-in desk", icon: QrCode, checkInAccess: true },
   { to: "/audit-log", label: "Audit log", icon: ShieldCheck, superAdminOnly: true },
 ];
 
@@ -19,7 +19,12 @@ export default function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const visibleLinks = links.filter((link) => (!link.managersOnly || ["club_admin", "super_admin"].includes(user?.role)) && (!link.signedInOnly || user) && (!link.superAdminOnly || user?.role === "super_admin"));
+  const visibleLinks = links.filter((link) => (
+    (!link.managersOnly || ["club_admin", "super_admin"].includes(user?.role))
+    && (!link.checkInAccess || ["club_admin", "super_admin"].includes(user?.role) || user?.isCheckInOperator)
+    && (!link.signedInOnly || user)
+    && (!link.superAdminOnly || user?.role === "super_admin")
+  ));
 
   const closeMenu = () => setMenuOpen(false);
 

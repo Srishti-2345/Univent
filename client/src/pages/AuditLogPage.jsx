@@ -7,6 +7,8 @@ const actionLabels = {
   "club.status_changed": "Club status changed",
   "event.attendees_exported": "Attendee CSV exported",
   "event.cancelled": "Event cancelled",
+  "operator.assigned": "Check-in operator assigned",
+  "operator.removed": "Check-in operator removed",
   "user.role_changed": "User role changed",
 };
 

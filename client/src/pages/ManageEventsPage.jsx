@@ -14,6 +14,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { clubsApi, eventsApi } from "../api/client.js";
+import EventOperatorsPanel from "../components/EventOperatorsPanel.jsx";
 import {
   Button,
   EmptyState,
@@ -715,6 +716,8 @@ export default function ManageEventsPage() {
                           <p className="mt-3 rounded-2xl bg-paper px-4 py-5 text-sm text-muted">No notification jobs for this event yet.</p>
                         )}
                       </div>
+
+                      <EventOperatorsPanel eventId={selectedId} attendees={attendees} />
                     </>
                   )}
                 </section>

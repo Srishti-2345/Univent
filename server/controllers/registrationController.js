@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import Registration from "../models/Registration.js";
+import { hasEventCheckInAccess } from "../middleware/auth.js";
 import { enqueueRegistrationConfirmation, cancelRegistrationReminders } from "../services/notificationService.js";
 
 const makeToken = () => randomBytes(32).toString("base64url");
@@ -116,7 +117,7 @@ const checkIn = async (req, res) => {
     if (!event || event.visibility !== "published" || ["cancelled", "completed"].includes(event.status)) {
       return res.status(409).json({ success: false, message: "Event is not accepting check-ins" });
     }
-    if (req.user.role !== "super_admin" && String(event.clubId) !== req.user.clubId) {
+    if (!(await hasEventCheckInAccess(req.user, event))) {
       return res.status(403).json({ success: false, message: "You do not have access to this event" });
     }
     if (registration.checkedInAt) {
@@ -145,7 +146,7 @@ const getEventAttendees = async (req, res) => {
   try {
     const event = await Event.findById(eventId);
     if (!event) return res.status(404).json({ success: false, message: "Event not found" });
-    if (req.user.role !== "super_admin" && String(event.clubId) !== req.user.clubId) {
+    if (!(await hasEventCheckInAccess(req.user, event))) {
       return res.status(403).json({ success: false, message: "You do not have access to this event" });
     }
     const registrations = await Registration.find({ eventId, status: "active" })
@@ -163,7 +164,7 @@ const getAttendance = async (req, res) => {
   try {
     const event = await Event.findById(eventId);
     if (!event) return res.status(404).json({ success: false, message: "Event not found" });
-    if (req.user.role !== "super_admin" && String(event.clubId) !== req.user.clubId) {
+    if (!(await hasEventCheckInAccess(req.user, event))) {
       return res.status(403).json({ success: false, message: "You do not have access to this event" });
     }
     const checkedInCount = await Registration.countDocuments({ eventId, status: "active", checkedInAt: { $ne: null } });

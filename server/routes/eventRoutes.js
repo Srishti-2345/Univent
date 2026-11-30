@@ -39,6 +39,7 @@ import { generateCertificate } from "../controllers/certificateController.js";
 import { getEventNotifications, retryEventNotification } from "../controllers/notificationController.js";
 import { submitFeedback, getMyFeedback, listEventFeedback } from "../controllers/feedbackController.js";
 import { exportEventAttendees } from "../controllers/eventExportController.js";
+import { assignOperator, getEventOperators, removeOperator } from "../controllers/operatorController.js";
 
 const router = express.Router();
 
@@ -66,7 +67,7 @@ router.route("/")
 
 router.get("/managed", ...eventManagers, listManagedEvents);
 
-router.post("/registrations/check-in", ...eventManagers, checkIn);
+router.post("/registrations/check-in", verifyToken, checkIn);
 
 router.get(
   "/registrations/mine",
@@ -89,10 +90,13 @@ router.delete(
   cancelRegistration
 );
 
-router.get("/:eventId/attendees", ...eventManagers, getEventAttendees);
+router.get("/:eventId/attendees", verifyToken, getEventAttendees);
 router.get("/:eventId/attendees/export", ...eventManagers, exportEventAttendees);
 
-router.get("/:eventId/attendance", ...eventManagers, getAttendance);
+router.get("/:eventId/attendance", verifyToken, getAttendance);
+router.get("/:eventId/operators", ...eventManagers, getEventOperators);
+router.post("/:eventId/operators", ...eventManagers, assignOperator);
+router.delete("/:eventId/operators/:userId", ...eventManagers, removeOperator);
 router.get("/:eventId/feedback/mine", verifyToken, requireRole("student"), getMyFeedback);
 router.get("/:eventId/feedback", ...eventManagers, listEventFeedback);
 router.post("/:eventId/feedback", verifyToken, requireRole("student"), submitFeedback);

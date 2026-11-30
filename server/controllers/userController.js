@@ -1,5 +1,6 @@
 import User from "../models/User.js";
 import Club from "../models/Club.js";
+import EventOperator from "../models/EventOperator.js";
 import mongoose from "mongoose";
 import { recordAuditEvent } from "../services/auditService.js";
 
@@ -16,6 +17,8 @@ const getProfile = async (req, res) => {
       });
     }
 
+    const isCheckInOperator = Boolean(await EventOperator.exists({ userId: user._id }));
+
     res.status(200).json({
       success: true,
       data: {
@@ -25,6 +28,7 @@ const getProfile = async (req, res) => {
         role: user.role,
         clubId: user.clubId,
         rollNumber: user.rollNumber,
+        isCheckInOperator,
       },
     });
   } catch (error) {

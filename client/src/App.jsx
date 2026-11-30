@@ -24,11 +24,11 @@ export default function App() {
         <Route element={<RequireAuth />}>
           <Route path="account" element={<AccountPage />} />
           <Route path="my-events" element={<MyEventsPage />} />
+          <Route path="check-in" element={<CheckInPage />} />
         </Route>
         <Route element={<RequireRole roles={["club_admin", "super_admin"]} />}>
           <Route path="dashboard" element={<AdminDashboardPage />} />
           <Route path="manage" element={<ManageEventsPage />} />
-          <Route path="check-in" element={<CheckInPage />} />
         </Route>
         <Route element={<RequireRole roles={["super_admin"]} />}>
           <Route path="audit-log" element={<AuditLogPage />} />

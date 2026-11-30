@@ -167,6 +167,13 @@ export const eventsApi = {
   checkIn: (checkInToken) => request("/events/registrations/check-in", { method: "POST", body: { checkInToken } }),
 };
 
+export const operatorsApi = {
+  listForEvent: (eventId) => request(`/events/${eventId}/operators`),
+  assign: (eventId, body) => request(`/events/${eventId}/operators`, { method: "POST", body }),
+  remove: (eventId, userId) => request(`/events/${eventId}/operators/${userId}`, { method: "DELETE" }),
+  myEvents: () => request("/operators/my-events"),
+};
+
 export const auditApi = {
   list: (page = 1) => request(`/audit-logs?page=${page}&limit=50`),
 };

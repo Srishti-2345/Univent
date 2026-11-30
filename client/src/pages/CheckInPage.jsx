@@ -1,13 +1,14 @@
 import { ArrowRight, Check, CircleCheck, QrCode, ScanLine, ShieldCheck, UserRoundCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { eventsApi } from "../api/client.js";
+import { eventsApi, operatorsApi } from "../api/client.js";
 import QrCameraScanner from "../components/QrCameraScanner.jsx";
 import { Button, EmptyState, ErrorState, LoadingState, Notice, SectionHeading } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function CheckInPage() {
   const { user } = useAuth();
+  const isManager = ["club_admin", "super_admin"].includes(user?.role);
   const [events, setEvents] = useState([]);
   const [selectedId, setSelectedId] = useState("");
   const [attendees, setAttendees] = useState([]);
@@ -21,20 +22,25 @@ export default function CheckInPage() {
   const [result, setResult] = useState(null);
 
   const loadEvents = () => {
+    if (!user) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
-    eventsApi.managed()
+    const fetcher = isManager ? eventsApi.managed() : operatorsApi.myEvents();
+    fetcher
       .then((response) => {
-        const managed = response.data || [];
-        setEvents(managed);
-        setSelectedId((current) => managed.some((event) => String(event._id) === String(current)) ? current : managed[0]?._id || "");
+        const accessible = response.data || [];
+        setEvents(accessible);
+        setSelectedId((current) => accessible.some((event) => String(event._id) === String(current)) ? current : accessible[0]?._id || "");
       })
       .catch(setError)
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
-    if (["club_admin", "super_admin"].includes(user?.role)) loadEvents();
+    if (user) loadEvents();
     else setLoading(false);
   }, [user?.id, user?.role]);
 
@@ -79,13 +85,14 @@ export default function CheckInPage() {
     }
   };
 
-  if (!user) return <EmptyState title="A smooth welcome starts at the door." description="Sign in as a club admin to check in attendees and keep the count up to date." action={<Link to="/auth" className="font-semibold underline">Sign in</Link>} />;
-  if (!["club_admin", "super_admin"].includes(user.role)) return <EmptyState title="The check-in desk is for event teams." description="Your ticket token is in My events. Club admins can validate it when you arrive." action={<Link to="/my-events" className="inline-flex items-center gap-2 font-semibold underline">View my event pass <ArrowRight size={15} /></Link>} />;
+  if (!user) return <EmptyState title="A smooth welcome starts at the door." description="Sign in as a club admin or assigned check-in operator to check in attendees." action={<Link to="/auth" className="font-semibold underline">Sign in</Link>} />;
 
   return (
     <div className="mx-auto max-w-6xl">
       <SectionHeading eyebrow="At the door" title="Check-in desk" description="No scanner? No problem. A check-in token gets everyone through." action={<span className="inline-flex items-center gap-2 rounded-full bg-lime/40 px-4 py-2.5 text-xs font-bold"><ShieldCheck size={15} />One check-in per pass</span>} />
-      {loading ? <LoadingState label="Getting your event desk ready..." /> : error ? <ErrorState error={error} onRetry={loadEvents} /> : !events.length ? (
+      {loading ? <LoadingState label="Getting your event desk ready..." /> : error ? <ErrorState error={error} onRetry={loadEvents} /> : !events.length && !isManager ? (
+        <EmptyState title="The check-in desk is for event teams." description="Your ticket token is in My events. Club admins or assigned check-in operators can validate it when you arrive." action={<Link to="/my-events" className="inline-flex items-center gap-2 font-semibold underline">View my event pass <ArrowRight size={15} /></Link>} />
+      ) : !events.length ? (
         <EmptyState title="Nothing to check in yet." description="Create and publish an event first. Your door team will be ready when your attendees are." action={<Link to="/manage" className="font-semibold underline">Open event studio</Link>} />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[.82fr_1.18fr]">

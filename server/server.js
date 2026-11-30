@@ -13,6 +13,7 @@ import dashboardRoutes from "./routes/dashboardRoutes.js";
 import volunteerRoutes from "./routes/volunteerRoutes.js";
 import financeRoutes from "./routes/financeRoutes.js";
 import auditRoutes from "./routes/auditRoutes.js";
+import operatorRoutes from "./routes/operatorRoutes.js";
 import { startNotificationWorker } from "./services/notificationService.js";
 import { ensureBucket } from "./config/objectStorage.js";
 
@@ -32,6 +33,7 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/volunteers", volunteerRoutes);
 app.use("/api/finances", financeRoutes);
 app.use("/api/audit-logs", auditRoutes);
+app.use("/api/operators", operatorRoutes);
 
 // Root route
 app.get("/", (req, res) => {
