@@ -8,13 +8,17 @@ import Volunteer from "../models/Volunteer.js";
 
 const assignVolunteer = async (req, res) => {
   const { eventId } = req.params;
-  const { userId, roleTitle, taskDescription } = req.body;
+  const { userId, email, roleTitle, taskDescription } = req.body;
 
   if (!mongoose.isValidObjectId(eventId)) {
     return res.status(400).json({ success: false, message: "Invalid event id" });
   }
-  if (!userId || !mongoose.isValidObjectId(userId)) {
-    return res.status(400).json({ success: false, message: "A valid userId is required" });
+  const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (!userId && !normalizedEmail) {
+    return res.status(400).json({ success: false, message: "A valid userId or email is required" });
+  }
+  if (userId && !mongoose.isValidObjectId(userId)) {
+    return res.status(400).json({ success: false, message: "Invalid userId" });
   }
   if (!roleTitle || typeof roleTitle !== "string" || !roleTitle.trim()) {
     return res.status(400).json({ success: false, message: "roleTitle is required" });
@@ -32,8 +36,10 @@ const assignVolunteer = async (req, res) => {
       return res.status(403).json({ success: false, message: "You do not have access to this event" });
     }
 
-    // 3. Check the target user actually exists
-    const targetUser = await User.findById(userId);
+    // 3. Check the target user actually exists (by userId or email)
+    const targetUser = userId
+      ? await User.findById(userId)
+      : await User.findOne({ email: normalizedEmail });
     if (!targetUser) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
@@ -41,12 +47,15 @@ const assignVolunteer = async (req, res) => {
     // 4. Create the volunteer record
     const volunteer = await Volunteer.create({
       eventId,
-      userId,
+      userId: targetUser._id,
       roleTitle: roleTitle.trim(),
       taskDescription: taskDescription?.trim() || "",
       status: "assigned",
       assignedBy: req.user.id,
     });
+
+    await volunteer.populate("userId", "name email rollNumber");
+    await volunteer.populate("assignedBy", "name email");
 
     return res.status(201).json({
       success: true,

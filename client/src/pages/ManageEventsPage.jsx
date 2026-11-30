@@ -13,8 +13,10 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { clubsApi, eventsApi } from "../api/client.js";
+import { clubsApi, downloadBlob, eventsApi } from "../api/client.js";
+import EventFinancesPanel from "../components/EventFinancesPanel.jsx";
 import EventOperatorsPanel from "../components/EventOperatorsPanel.jsx";
+import EventVolunteersPanel from "../components/EventVolunteersPanel.jsx";
 import {
   Button,
   EmptyState,
@@ -345,12 +347,7 @@ export default function ManageEventsPage() {
     setMessage("");
     try {
       const csv = await eventsApi.exportAttendees(selectedId);
-      const url = URL.createObjectURL(csv);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `event-attendees-${selectedId}.csv`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      downloadBlob(csv, `event-attendees-${selectedId}.csv`);
       setMessage("Attendee CSV exported.");
     } catch (requestError) {
       setMessage(requestError.message);
@@ -406,7 +403,7 @@ export default function ManageEventsPage() {
       {message && (
         <Notice
           variant={
-            /published|created|deleted|queued|retry/i.test(message)
+            /published|created|deleted|queued|retry|exported/i.test(message)
               ? "success"
               : "error"
           }
@@ -718,6 +715,8 @@ export default function ManageEventsPage() {
                       </div>
 
                       <EventOperatorsPanel eventId={selectedId} attendees={attendees} />
+                      <EventVolunteersPanel eventId={selectedId} attendees={attendees} />
+                      <EventFinancesPanel eventId={selectedId} />
                     </>
                   )}
                 </section>
