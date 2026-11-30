@@ -20,6 +20,7 @@ import {
   registerForEvent,
   cancelRegistration,
   listMyRegistrations,
+  getMyQrPass,
   checkIn,
   lookupRegistrations,
   checkInByRegistration,
@@ -79,6 +80,13 @@ router.get(
   verifyToken,
   requireRole("student"),
   listMyRegistrations
+);
+
+router.get(
+  "/:eventId/registrations/me/pass",
+  verifyToken,
+  requireRole("student"),
+  getMyQrPass
 );
 
 router.post(

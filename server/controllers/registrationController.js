@@ -104,6 +104,33 @@ const listMyRegistrations = async (req, res) => {
   }
 };
 
+const getMyQrPass = async (req, res) => {
+  const { eventId } = req.params;
+  if (!eventIdIsValid(eventId)) return res.status(400).json({ success: false, message: "Invalid event id" });
+
+  try {
+    const registration = await Registration.findOne({ eventId, userId: req.user.id, status: "active" })
+      .select("+checkInToken")
+      .populate("eventId");
+    if (!registration) {
+      return res.status(404).json({ success: false, message: "Active registration not found for this event" });
+    }
+    return res.status(200).json({
+      success: true,
+      data: {
+        id: registration._id,
+        eventId,
+        status: registration.status,
+        checkInToken: registration.checkInToken,
+        checkedInAt: registration.checkedInAt,
+        event: registration.eventId,
+      },
+    });
+  } catch {
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
 const buildCheckInPayload = (registration, event) => ({
   registrationId: registration._id,
   eventId: event._id,
@@ -281,4 +308,4 @@ const getAttendance = async (req, res) => {
   }
 };
 
-export { registerForEvent, cancelRegistration, listMyRegistrations, checkIn, lookupRegistrations, checkInByRegistration, getEventAttendees, getAttendance };
+export { registerForEvent, cancelRegistration, listMyRegistrations, getMyQrPass, checkIn, lookupRegistrations, checkInByRegistration, getEventAttendees, getAttendance };

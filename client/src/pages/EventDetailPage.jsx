@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowUpRight, CalendarDays, Check, Clock3, MapPin, Share2, Users } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { clubsApi, eventsApi } from "../api/client.js";
@@ -189,6 +190,13 @@ export default function EventDetailPage() {
             {registration ? (
               <div>
                 <Notice variant="success">You’re on the list! Your check-in pass is ready.</Notice>
+                {registration.checkInToken && (
+                  <div className="mt-4 flex flex-col items-center rounded-2xl border border-line bg-white p-4 text-center">
+                    <QRCodeSVG value={registration.checkInToken} size={136} level="M" includeMargin />
+                    <p className="mt-2 text-xs font-semibold text-ink">Show this QR pass at check-in</p>
+                    <p className="mt-1 break-all font-mono text-[10px] text-muted">{registration.checkInToken}</p>
+                  </div>
+                )}
                 <Link to="/my-events" className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white">View my pass <Check size={16} /></Link>
                 {!registration.checkedInAt && <Button variant="ghost" disabled={busy} onClick={cancel} className="mt-2 w-full">Cancel registration</Button>}
               </div>

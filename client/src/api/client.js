@@ -1,4 +1,4 @@
-import { getMockEventById, getMockEventByTitle, mockRequest } from "./mockData.js";
+import { getMockEventById, mockRequest } from "./mockData.js";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
@@ -95,15 +95,6 @@ try {
     throw apiError;
   }
 
-  if (route === "/events/registrations/mine" && Array.isArray(payload?.data)) {
-    payload.data = payload.data.map((registration) => {
-      const mockEvent = registration.event?.title ? getMockEventByTitle(registration.event.title) : null;
-      return mockEvent
-        ? { ...registration, eventId: mockEvent._id, event: mockEvent }
-        : registration;
-    });
-  }
-
   return payload;
 }
 
@@ -128,6 +119,7 @@ export const eventsApi = {
   },
   get: (eventId) => request(`/events/${eventId}`),
   mine: () => request("/events/registrations/mine"),
+  myPass: (eventId) => request(`/events/${eventId}/registrations/me/pass`),
   managed: () => request("/events/managed"),
   register: (eventId) => request(`/events/${eventId}/registrations`, { method: "POST", body: {} }),
   cancel: (eventId) => request(`/events/${eventId}/registrations/me`, { method: "DELETE" }),
