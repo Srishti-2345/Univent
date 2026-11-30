@@ -16,13 +16,14 @@ import auditRoutes from "./routes/auditRoutes.js";
 import operatorRoutes from "./routes/operatorRoutes.js";
 import { startNotificationWorker } from "./services/notificationService.js";
 import { ensureBucket } from "./config/objectStorage.js";
+import { buildCorsOptions, validateSecurityEnv } from "./config/security.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(express.json());
-app.use(cors());
+app.use(cors(buildCorsOptions()));
 
 // API routes
 app.use("/api/auth", authRoutes);
@@ -79,6 +80,13 @@ app.use((error, req, res, next) => {
     });
   }
 
+  if (error.status === 403) {
+    return res.status(403).json({
+      success: false,
+      message: error.message || "Forbidden",
+    });
+  }
+
   console.error("Unexpected server error:", error);
 
   return res.status(500).json({
@@ -86,9 +94,10 @@ app.use((error, req, res, next) => {
     message: "Internal server error",
   });
 });
-// Start server only after MongoDB connects
+// Start server only after security env validation and MongoDB connection
 const startServer = async () => {
   try {
+    validateSecurityEnv();
     await connectDB();
 
     // Connect to object storage and ensure the bucket exists.

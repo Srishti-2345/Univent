@@ -43,8 +43,16 @@ import { getEventNotifications, retryEventNotification } from "../controllers/no
 import { submitFeedback, getMyFeedback, listEventFeedback } from "../controllers/feedbackController.js";
 import { exportEventAttendees } from "../controllers/eventExportController.js";
 import { assignOperator, getEventOperators, removeOperator } from "../controllers/operatorController.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 
 const router = express.Router();
+
+const checkInLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 120,
+  keyGenerator: (req) => req.user?.id || req.ip || "unknown",
+  message: "Too many check-in attempts. Please wait a moment and try again.",
+});
 
 const eventManagers = [
   verifyToken,
@@ -70,10 +78,10 @@ router.route("/")
 
 router.get("/managed", ...eventManagers, listManagedEvents);
 
-router.post("/registrations/check-in", verifyToken, checkIn);
-router.post("/:eventId/check-in", verifyToken, checkIn);
+router.post("/registrations/check-in", verifyToken, checkInLimiter, checkIn);
+router.post("/:eventId/check-in", verifyToken, checkInLimiter, checkIn);
 router.get("/:eventId/registrations/lookup", verifyToken, lookupRegistrations);
-router.post("/:eventId/registrations/:registrationId/check-in", verifyToken, checkInByRegistration);
+router.post("/:eventId/registrations/:registrationId/check-in", verifyToken, checkInLimiter, checkInByRegistration);
 
 router.get(
   "/registrations/mine",
