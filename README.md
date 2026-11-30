@@ -83,13 +83,13 @@ This runs the automated API smoke-test suite for the supported features (F1–F9
 
 ## 🔑 Demo Accounts
 
-The seed script provides the following demo accounts:
+The seed script provides the following default demo accounts (configurable via `server/.env`):
 
 | Role | Email | Password |
 |---|---|---|
-| **Super Admin** | `admin@unievent.local` | `AdminPassword123!` |
-| **Club Admin** | `clubadmin@unievent.local` | `OSCadmin123` |
-| **Student** | `student@unievent.local` | `Student123` |
+| **Super Admin** | `superadmin@univent.local` | `Hugalala123` |
+| **Club Admin** | `admin.osc@univent.local` | `OSCadmin123` |
+| **Student** | `demostudent@univent.local` | `Student123` |
 
 These credentials are for local development and demonstration only.
 
@@ -143,7 +143,8 @@ Run these commands from the project root.
 | `npm run dev` | Starts the backend in development mode |
 | `npm start` | Starts the backend server |
 | `npm run seed` | Seeds demo data |
-| `npm run test:smoke` | Runs API smoke tests |
+| `npm test` | Runs unit and security test suite |
+| `npm run test:smoke` | Runs live API smoke tests |
 
 ## Feedback, discovery, audit and release governance
 
